@@ -4,7 +4,7 @@
 # 目錄結構與 repo 一致（/app/ai-gateway/src），程式裡的相對路徑在兩邊都成立。
 
 # tag 不寫 Alpine 的版本：寫了的話 Dependabot 只找同一版 Alpine 的 tag，不會換到新的 Alpine
-FROM docker.io/library/node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+FROM docker.io/library/node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 # 執行時只用 node，基底附的 npm、npx、corepack 與 yarn 刪掉。yarn 的路徑見 nodejs/docker-node 的
 # 24/alpine3.*/Dockerfile，其餘是 Node tarball 解到 /usr/local 的位置。檔案還在基底的層裡，映像檔不會變小。
 RUN rm -rf /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/lib/node_modules \
