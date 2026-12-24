@@ -303,7 +303,8 @@ function toBlockSources(env, name, warn) {
  *                         pod）送的標頭也會被採信
  *   LLM_CONCURRENCY       同時進行的任務數（預設 1，上限 8）。qwen3.8-flash-next 每人同時只收 1 個
  *                         請求（同一人的所有 key 合計），多送的立刻回 429
- *   LLM_MAX_QUEUE         最多排幾個（預設 8）
+ *   LLM_MAX_QUEUE         最多排幾個（預設 4）。名額只有 1 個，一個任務約半分鐘到兩分鐘，
+ *                         排得再後面大多會先等到 QUEUE_TIMEOUT_MS
  *   QUEUE_TIMEOUT_MS      最多排多久（預設 240000 = 4 分鐘）。WinLab 忙的時候，進行中的任務光等
  *                         第一個位元組就要一兩分鐘，排隊的人要等得比這久才輪得到
  *   RATE_LIMIT_WINDOW_MS  每個來源的計數窗口（預設 600000 = 10 分鐘）
@@ -314,7 +315,7 @@ function toBlockSources(env, name, warn) {
  *   REQUEST_LIMIT_PER_MINUTE 每個來源每分鐘最多送幾個任務請求，不論成敗（預設 120）。在讀 body
  *                         之前就檢查：驗證失敗的請求不計入上面的次數，沒有這一道的話，連續送
  *                         超大的錯誤請求就能把 CPU 吃滿
- *   CLIENT_MAX_INFLIGHT   名額已滿時，每個來源最多佔用幾個（含排隊；預設 6）
+ *   CLIENT_MAX_INFLIGHT   名額已滿時，每個來源最多佔用幾個（含排隊；預設 4）
  *   AI_V6_PREFIX          IPv6 用戶端取多長的前綴當成同一個來源（預設 64，範圍 32～128）。上面依來源的
  *                         計數與佔用量都照它分；有人輪流換用同一段 /56、/48 裡的位址時才調小
  *   AI_BLOCK_SOURCES      封鎖的來源，以逗號分隔的 IPv4、IPv6 位址或 CIDR（預設沒有）。任務請求回 403
@@ -354,13 +355,13 @@ export function loadServerConfig(env = process.env, { warn = (msg) => console.wa
         clientIpHeader,
         trustedProxies,
         concurrency: toInt(env, 'LLM_CONCURRENCY', 1, 1, 8, warn),
-        maxQueue: toInt(env, 'LLM_MAX_QUEUE', 8, 0, 1000, warn),
+        maxQueue: toInt(env, 'LLM_MAX_QUEUE', 4, 0, 1000, warn),
         queueTimeoutMs: toInt(env, 'QUEUE_TIMEOUT_MS', 240_000, 1_000, 2_147_483_647, warn),
         rateLimitWindowMs: toInt(env, 'RATE_LIMIT_WINDOW_MS', 600_000, 1_000, 2_147_483_647, warn),
         // 每筆紀錄是一個時間戳；上限太大等於讓單一來源佔掉可觀的記憶體
         rateLimitMax: toInt(env, 'RATE_LIMIT_MAX', 100, 1, 1_000, warn),
         requestLimitPerMinute: toInt(env, 'REQUEST_LIMIT_PER_MINUTE', 120, 10, 10_000, warn),
-        clientMaxInflight: toInt(env, 'CLIENT_MAX_INFLIGHT', 6, 1, 64, warn),
+        clientMaxInflight: toInt(env, 'CLIENT_MAX_INFLIGHT', 4, 1, 64, warn),
         v6Prefix: toInt(env, 'AI_V6_PREFIX', 64, 32, 128, warn),
         blockSources: toBlockSources(env, 'AI_BLOCK_SOURCES', warn),
         bodyTimeoutMs: toInt(env, 'BODY_TIMEOUT_MS', 10_000, 1_000, 120_000, warn),
