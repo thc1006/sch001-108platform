@@ -36,9 +36,10 @@
     // 面板加上 header 最多佔視窗高度的這個比例，超過就不釘住，至少留四分之一給內容。3/4 讓 360x640 的
     // 手機上每一頁的面板都還釘得住（線上課程的面板最高，載入 Noto Sans TC 後加上 header 約 450px）。
     var FIT_RATIO = 3 / 4;
-    // 露出時四周留 2rem 給陰影和焦點框。用 inset() 而不是 none，轉場才能內插。
-    var SHOWN = 'inset(-2rem)';
-    var HIDDEN = 'inset(0 0 100% 0)';
+    // 露出時上下留 2rem 給陰影和焦點框。左右放寬一個視窗寬：只放大文字時控制項會超出面板。
+    // 用 inset() 而不是 none，轉場才能內插。
+    var SHOWN = 'inset(-2rem -100vw)';
+    var HIDDEN = 'inset(0 -100vw 100%)';
 
     var panels = [];
     // 同一個寬度下看過的最大視窗高度。螢幕鍵盤彈出時視窗變矮，焦點在輸入框裡時用它判斷，面板才不會跟著

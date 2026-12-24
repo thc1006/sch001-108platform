@@ -476,6 +476,25 @@ test('只放大文字到 200% 時，1280 寬的競賽卡片文字至少 15em 寬
     expect(narrow).toEqual([]);
 });
 
+// 面板用 clip-path 讓開，露出時左右不能裁：放大文字後下拉選單比面板寬，要能橫向捲過去點。
+test('只放大文字到 200% 時，360 寬的競賽篩選控制項超出面板也點得到', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(P('advanced-resources/competitions.html'), { waitUntil: 'networkidle' });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const found = await page.locator('[data-autohide-filters] :is(select, input, button)').evaluateAll((els) => els
+        .filter((el) => el.checkVisibility())
+        .map((el) => {
+            el.scrollIntoView({ block: 'center', inline: 'end', behavior: 'instant' });
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.right - 4, r.top + r.height / 2);
+            const panel = el.closest('[data-autohide-filters]').getBoundingClientRect();
+            return { name: el.id || el.textContent.trim(), over: r.right - panel.right, clickable: el.contains(hit) };
+        }));
+    expect(found.filter((c) => c.over > 40).length, '前置：要有控制項超出面板 2rem 以上').toBeGreaterThan(0);
+    expect(found.filter((c) => !c.clickable)).toEqual([]);
+});
+
 test('已截止的競賽卡片，次要文字仍有 4.5:1', async ({ page }) => {
     // 卡片有淡入動畫，減少動態偏好下不播，量到的就是停下來的樣子。
     await page.emulateMedia({ reducedMotion: 'reduce' });

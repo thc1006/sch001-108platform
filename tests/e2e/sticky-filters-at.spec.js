@@ -14,7 +14,7 @@ const PAGES = {
         url: `${BASE}/sch001-108platform/advanced-resources/competitions.html`,
         control: '#search-input',
         // ':scope' 是面板本身，地標導覽的目標。#result-count 是不能聚焦的文字。
-        cursor: ['#search-input', '[data-status="site"]', '#result-count', ':scope'],
+        cursor: ['#search-input', '[data-status="site"]', '#result-count', ':scope', 'header #nav-toggle'],
     },
     'resource-map': {
         url: `${BASE}/sch001-108platform/autonomous-learning/resource-map.html`,
@@ -26,7 +26,12 @@ const PAGES = {
 test.use({ viewport: { width: 360, height: 740 } });
 test.describe.configure({ timeout: 60_000 });
 
-const target = (page, selector) => (selector === ':scope' ? page.locator(PANEL) : page.locator(PANEL).locator(selector));
+// 'header ' 開頭的目標在站台 header，其他在面板裡。
+const inPanel = (selector) => !selector.startsWith('header ');
+const target = (page, selector) => {
+    if (!inPanel(selector)) return page.locator(selector);
+    return selector === ':scope' ? page.locator(PANEL) : page.locator(PANEL).locator(selector);
+};
 
 /** conceal 載入頁面，捲到面板讓開，沒有元素有焦點。 */
 async function conceal(page, url, reducedMotion) {
@@ -83,7 +88,8 @@ async function jump(page, act) {
 async function cdpNode(page, selector) {
     const cdp = await page.context().newCDPSession(page);
     const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
-    const full = selector === ':scope' ? PANEL : `${PANEL} ${selector}`;
+    let full = selector;
+    if (inPanel(selector)) full = selector === ':scope' ? PANEL : `${PANEL} ${selector}`;
     const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: full });
     return { cdp, nodeId };
 }
