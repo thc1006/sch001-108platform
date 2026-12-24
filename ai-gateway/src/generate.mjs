@@ -1304,7 +1304,10 @@ export async function generate(config, request, hooks = {}) {
                     try {
                         await sleep(delayMs, combined);
                     } catch {
-                        throw abortError(round);
+                        const stopped = abortError(round);
+                        // 忙線等待中被取消或關機：上游還沒收下這個任務
+                        if (busy && signal?.aborted && !hookFailed) stopped.abortedWhileBusy = true;
+                        throw stopped;
                     }
                     stats.retries++;
                     continue;

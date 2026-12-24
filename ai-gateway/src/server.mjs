@@ -1123,8 +1123,8 @@ export function createGateway({
                 && ['busy', 'unavailable', 'protocol'].includes(failedWith.code))
                 // 上游要求等太久、generate 沒重送的忙線
                 || (failedWith instanceof GenerationError && failedWith.code === 'busy')
-                // 忙線重送途中取消或關機
-                || (refusedLast && abort.signal.aborted);
+                // 忙線等待中取消或關機。重送已經送出的不算：上游可能正在跑
+                || failedWith?.abortedWhileBusy === true;
             if (!generationStarted || (!tokensSeen && (upstreamRefused || isTimeout(failedWith)))) {
                 ticket.refund();
                 usage.unstart(prefix);
