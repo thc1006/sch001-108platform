@@ -172,7 +172,7 @@ const RETRY_MAX_MS = 30_000;
 // 上游要求等更久的，不在請求裡等：學生看著畫面等、名額也一直佔著。直接回忙線，轉告要等多久
 const MAX_RETRY_WAIT_SECONDS = 120;
 // 429 忙線另外算：qwen3.8-flash-next 每個人同時只收 1 個請求，同一個帳號的其他服務正在用時，
-// 第一輪也會收到。一個任務最多重送 24 次、累計最多等 120 秒（照 Retry-After 的 5 秒大約就是兩分鐘）
+// 第一輪也會收到。每一輪最多重送 24 次、累計最多等 120 秒（照 Retry-After 的 5 秒大約就是兩分鐘）
 const BUSY_RETRIES = 24;
 const BUSY_WAIT_MS = 120_000;
 
@@ -649,7 +649,7 @@ function segmentRatio(tokens, text) {
  *                          streamChatImpl、random（退避的隨機倍數用，預設 Math.random）：測試用
  * @returns {Promise<{content: string, rounds: number, usage: object, continuations: string[], stats: object}>}
  *          continuations 依序記錄每次接續的原因：thinking | writing | rewrite | degenerate
- *          stats：{ retries（接續輪退避後重送）, probes（max_tokens=1 的探測）, rewrites（送出過的 JSON 重寫輪）}
+ *          stats：{ retries（退避後重送，含忙線）, probes（max_tokens=1 的探測）, rewrites（送出過的 JSON 重寫輪）}
  *          失敗時丟出的錯誤帶著 partial（已寫好的部分）、rounds、continuations、usage、stats
  */
 export async function generate(config, request, hooks = {}) {
@@ -687,8 +687,6 @@ export async function generate(config, request, hooks = {}) {
     const continuations = [];
     const usage = { promptTokens: 0, completionTokens: 0, reasoningTokens: 0 };
     const stats = { retries: 0, probes: 0, rewrites: 0 };
-    let busyTries = 0;         // 整個任務合計的忙線重送
-    let busyWaitedMs = 0;
     // 畫面已經停在「自動重試」。忙線每次重送都再發一次 retrying 的話，畫面文字換來換去，
     // 螢幕閱讀器每 5 秒唸一次
     let retryShown = false;
@@ -1014,6 +1012,7 @@ export async function generate(config, request, hooks = {}) {
             let squeezed = false;     // 這一輪的正文中間壓過退化的空白（正文的 token 比例因此不準）
             let attempt = 0;          // 這一輪的重送次數（退避時間照它算）
             let busyAttempt = 0;      // 其中因忙線的
+            let busyWaitedMs = 0;
             let contextRetries = 0;
             let rewriteSent = false;  // 這一輪的 JSON 重寫已經送出過（stats.rewrites 每輪只算一次）
             const caps = { carry: Infinity, maxTokens: Infinity, measured: null };
@@ -1252,14 +1251,14 @@ export async function generate(config, request, hooks = {}) {
                     }
                     const delayMs = err.retryAfter !== undefined
                         ? err.retryAfter * 1000
-                        : Math.round(Math.min(config.retryMaxMs ?? RETRY_MAX_MS, (config.retryBaseMs ?? RETRY_BASE_MS) * 2 ** attempt) * (0.5 + random() / 2));
+                        : Math.round(Math.min(config.retryMaxMs ?? RETRY_MAX_MS, (config.retryBaseMs ?? RETRY_BASE_MS) * 2 ** (attempt - busyAttempt)) * (0.5 + random() / 2));
                     // 等的是上游指定的時間（Retry-After）時，錯誤帶著它，閘道照忙線回報、轉告要等多久
                     if (err.retryAfter > MAX_RETRY_WAIT_SECONDS) {
                         throw fail('busy', `上游要求等 ${err.retryAfter} 秒，超過在請求裡等的上限 ${MAX_RETRY_WAIT_SECONDS} 秒`, {
                             rounds: round, retryAfter: err.retryAfter, cause: err,
                         });
                     }
-                    if (busy && (busyTries >= (config.busyRetries ?? BUSY_RETRIES) || busyWaitedMs + delayMs > BUSY_WAIT_MS)) {
+                    if (busy && (busyAttempt >= (config.busyRetries ?? BUSY_RETRIES) || busyWaitedMs + delayMs > BUSY_WAIT_MS)) {
                         throw attach(err, round);
                     }
                     // 等不完總時限就不必等了
@@ -1270,7 +1269,6 @@ export async function generate(config, request, hooks = {}) {
                     attempt++;
                     if (busy) {
                         busyAttempt++;
-                        busyTries++;
                         busyWaitedMs += delayMs;
                     }
                     if (!busy || !retryShown) {

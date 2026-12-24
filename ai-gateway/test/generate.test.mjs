@@ -1221,9 +1221,10 @@ test('重試等多久：有 Retry-After 就照它（含 0 秒），沒有就指�
         const { progress } = await run(script, { cfg, random });
         return progress.filter((p) => p.phase === 'retrying').map((p) => p.delayMs);
     };
-    assert.deepEqual(await delays(() => 1), [0, 10]);
-    assert.deepEqual(await delays(() => 0), [0, 5]);
-    assert.deepEqual(await delays(() => 0.5), [0, 8]);
+    // 忙線那次不算進指數
+    assert.deepEqual(await delays(() => 1), [0, 5]);
+    assert.deepEqual(await delays(() => 0), [0, 3]);
+    assert.deepEqual(await delays(() => 0.5), [0, 4]);
     const flaky = [
         { content: ['一'], finish: 'length' },
         { error: new UpstreamError('unavailable', '502', { retryable: true }) },
@@ -1281,6 +1282,39 @@ test('忙線最多等 120 秒：下一次等下去會超過就放棄', async (t)
     await until(() => settled !== undefined);
     assert.equal(calls.length, 3);
     assert.equal(settled, last);
+});
+
+test('忙線的次數每一輪重算，每一輪的忙線各發一次 retrying', async () => {
+    const { result, calls, progress } = await run([
+        { error: busyNow() }, { error: busyNow() }, { content: ['一'], finish: 'length' },
+        { error: busyNow() }, { error: busyNow() }, { content: ['二'], finish: 'stop' },
+    ], { cfg: { busyRetries: 2 } });
+    assert.equal(result.content, '一二');
+    assert.equal(calls.length, 6);
+    assert.equal(progress.filter((p) => p.phase === 'retrying').length, 2);
+});
+
+test('收到 token 之後又忙線：畫面已經在寫，要再發一次 retrying', async () => {
+    const { progress } = await run([
+        { error: busyNow() }, { content: ['一'], thenError: busyNow() }, { content: ['二'], finish: 'stop' },
+    ]);
+    assert.equal(progress.filter((p) => p.phase === 'retrying').length, 2);
+});
+
+test('忙線預設最多重送 24 次', async () => {
+    const { impl, calls } = scripted(Array.from({ length: 25 }, () => ({ error: busyNow() })));
+    await assert.rejects(generate(config(), { messages: baseMessages }, { streamChatImpl: impl }), { code: 'busy' });
+    assert.equal(calls.length, 25);
+});
+
+test('忙線重送過幾次，之後其他錯誤的退避照樣從頭算', async () => {
+    const flaky = new UpstreamError('unavailable', 'HTTP 502', { status: 502, retryable: true });
+    const { progress } = await run([
+        { content: ['一'], finish: 'length' },
+        { error: busyNow() }, { error: busyNow() }, { error: busyNow() }, { error: flaky },
+        { content: ['二'], finish: 'stop' },
+    ], { cfg: { retryBaseMs: 10 }, random: () => 1 });
+    assert.equal(progress.filter((p) => p.phase === 'retrying').at(-1).delayMs, 10);
 });
 
 test('忙線的重試不佔接續輪其他錯誤的重試次數', async () => {
