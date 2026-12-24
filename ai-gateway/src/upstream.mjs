@@ -443,7 +443,7 @@ function shapeFields(text) {
 const MEDIA_TYPE = /^[a-z0-9.+-]{1,64}\/[a-z0-9.+-]{1,64}$/;
 // 不是串流的 200 回應裡，寫完的回答與 context 長度錯誤的樣子
 const COMPLETION_START = /"object"\s*:\s*"chat\.completion"|"choices"\s*:\s*\[/;
-const CONTEXT_ERROR = /context_length_exceeded|ContextWindowExceeded|maximum context length/i;
+const CONTEXT_ERROR = /context_length_exceeded|ContextWindowExceeded|maximum context length|exceeds the context/i;
 
 // 回傳 { text, truncated }：truncated 表示後面還有沒讀的，交給 redact 丟掉尾端
 async function readLimited(res, limit) {

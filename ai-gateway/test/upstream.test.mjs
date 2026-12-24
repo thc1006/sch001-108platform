@@ -311,6 +311,15 @@ test('200 但內容是 code 為文字的錯誤：說的是 context 長度就當�
             return true;
         });
     });
+    // qwen3.8-flash-next 的訊息，沒帶數字代號
+    const flash = { error: { type: 'invalid_request_error', message: 'request exceeds the context window: prompt (44212 tokens) + max tokens (8192) exceeds the context (32768); requests are never truncated.' } };
+    await withUpstream([{ rawChunks: [JSON.stringify(flash)], contentType: 'application/json' }], async (up) => {
+        await assert.rejects(streamChat(testConfig(up.origin), basicPayload()), (err) => {
+            assert.equal(err.status, 400);
+            assert.deepEqual(parseContextOverflow(err), { limit: 32768, exact: 44212 });
+            return true;
+        });
+    });
     await withUpstream([{ rawChunks: ['{"error":{"code":"server_overloaded","message":"retry later"}}'], contentType: 'application/json' }], async (up) => {
         await assert.rejects(streamChat(testConfig(up.origin), basicPayload()), { code: 'protocol', retryable: true });
     });
