@@ -39,7 +39,7 @@
       },
       "kind": "hijacked",
       "reason": "國際國中科學奧林匹亞（IJSO）先前的官網網域，已經不是 IJSO 的網站：2025 年 8 月到 2026 年 7 月被轉作泰文線上博弈站，網域之後過期、2026-10-20 被重新註冊，2026-12-24 查已是簡體中文的日本旅遊資訊站。它回 HTTP 200，三態分類會把它算成「健康」。本站資料只在說明文字裡提到它（作為警告），沒有做成連結；IJSO 現行官網是 ijsoweb.org。",
-      "evidence": "2026-12-24 查：https://www.ijso-official.org/ 與 https://ijso-official.org/ 都回 HTTP 200（server: cloudflare），<title>「箱根旅游最新动态2026 | 箱根最新动态」，內容是日本包車與景點文章。2026-10-24 查：PIR 的 RDAP 顯示 registration 是 2026-10-20T09:09:35Z、registrar 為 Gname.com Pte. Ltd.，當時兩個主機名都沒有 A 紀錄。Internet Archive 從 2025-08-29 到 2026-05-21 的 12 份首頁存檔，<title> 是泰文線上老虎機；2024-03-05 的存檔標題是「IJSO Official | International Junior Science Olympiad」。",
+      "evidence": "2026-12-24 查：https://www.ijso-official.org/ 與 https://ijso-official.org/ 都回 HTTP 200（server: cloudflare），<title> 是簡體中文的箱根旅遊消息，內容是日本包車與景點文章。2026-10-24 查：PIR 的 RDAP 顯示 registration 是 2026-10-20T09:09:35Z、registrar 為 Gname.com Pte. Ltd.，當時兩個主機名都沒有 A 紀錄。Internet Archive 從 2025-08-29 到 2026-05-21 的 12 份首頁存檔，<title> 是泰文線上老虎機；2024-03-05 的存檔標題是「IJSO Official | International Junior Science Olympiad」。",
       "owner": "thc1006",
       "expires": "2027-05-31"
     }
