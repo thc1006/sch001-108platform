@@ -1334,27 +1334,25 @@ test('上一輪一個字都沒吐就續寫、又遇到忙線：仍要再發一�
     assert.equal(progress.filter((p) => p.phase === 'retrying').length, 2);
 });
 
-test('429 沒帶 Retry-After：等 60 秒，兩次之後放棄', async (t) => {
+test('429 沒帶 Retry-After：等 60 秒再試一次，還是忙就放棄並記 holdOff', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
     const busy = () => new UpstreamError('busy', '429', { status: 429, retryable: true });
     const last = busy();
-    const { impl, calls } = scripted([{ error: busy() }, { error: busy() }, { error: last }]);
+    const { impl, calls } = scripted([{ error: busy() }, { error: last }]);
     const delays = [];
     let settled;
     generate(config({ busyNoHintWaitMs: undefined, taskTimeoutMs: 900_000 }), { messages: baseMessages }, {
         streamChatImpl: impl,
         onProgress: (p) => { if (p.phase === 'retrying') delays.push(p.delayMs); },
     }).then((value) => { settled = value; }, (err) => { settled = err; });
-    for (let i = 1; i <= 2; i++) {
-        await until(() => calls.length === i);
-        for (let j = 0; j < 20; j++) await new Promise((resolve) => setImmediate(resolve));
-        t.mock.timers.tick(60_000);
-    }
+    await until(() => calls.length === 1);
+    for (let j = 0; j < 20; j++) await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(60_000);
     await until(() => settled !== undefined);
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 2);
     assert.equal(settled, last);
-    // 每次都等很久：畫面每次都要更新
-    assert.deepEqual(delays, [60_000, 60_000]);
+    assert.deepEqual(delays, [60_000]);
+    assert.deepEqual([last.busyExhausted, last.holdOff], [true, true]);
 });
 
 test('JSON 模式回 structured_output_failed：拿掉 response_format、不思考，同一輪重送一次', async () => {
@@ -1404,7 +1402,7 @@ test('忙線沒給秒數、要等的超過剩下的總時限：timeout 帶著原
     const busy = new UpstreamError('busy', '429', { status: 429, retryable: true });
     await assert.rejects(
         run([{ error: busy }], { cfg: { busyNoHintWaitMs: 60_000, taskTimeoutMs: 10_000 } }),
-        (err) => err.code === 'timeout' && err.cause === busy,
+        (err) => err.code === 'timeout' && err.cause === busy && err.holdOff === true,
     );
 });
 
@@ -1428,15 +1426,16 @@ test('忙線等待中取消會標記；其他錯誤的退避中取消不標', as
         const abort = new AbortController();
         // 非忙線的錯誤只在續寫輪重送
         const { impl } = scripted([{ content: ['一'], finish: 'length' }, { error }]);
-        const cfg = config({ continuationRetries: 1, retryBaseMs: 60_000, retryMaxMs: 60_000, taskTimeoutMs: 900_000 });
+        const cfg = config({ busyNoHintWaitMs: 60_000, continuationRetries: 1, retryBaseMs: 60_000, retryMaxMs: 60_000, taskTimeoutMs: 900_000 });
         return generate(cfg, { messages: baseMessages }, {
             streamChatImpl: impl,
             signal: abort.signal,
             onProgress: (p) => { if (p.phase === 'retrying') setImmediate(() => abort.abort()); },
-        }).then(() => null, (err) => [err.code, err.abortedWhileBusy]);
+        }).then(() => null, (err) => [err.code, err.abortedWhileBusy, err.holdOff]);
     };
-    assert.deepEqual(await mark(new UpstreamError('busy', '429', { status: 429, retryable: true, retryAfter: 30 })), ['aborted', true]);
-    assert.deepEqual(await mark(new UpstreamError('unavailable', '503', { status: 503, retryable: true })), ['aborted', undefined]);
+    assert.deepEqual(await mark(new UpstreamError('busy', '429', { status: 429, retryable: true, retryAfter: 30 })), ['aborted', true, undefined]);
+    assert.deepEqual(await mark(new UpstreamError('busy', '429', { status: 429, retryable: true })), ['aborted', true, true]);
+    assert.deepEqual(await mark(new UpstreamError('unavailable', '503', { status: 503, retryable: true })), ['aborted', undefined, undefined]);
 });
 
 test('忙線預設最多重送 24 次', async () => {
