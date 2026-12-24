@@ -443,6 +443,7 @@ function shapeFields(text) {
 const MEDIA_TYPE = /^[a-z0-9.+-]{1,64}\/[a-z0-9.+-]{1,64}$/;
 // 不是串流的 200 回應裡，寫完的回答與 context 長度錯誤的樣子
 const COMPLETION_START = /"object"\s*:\s*"chat\.completion"|"choices"\s*:\s*\[/;
+const MAX_JSON_IDLE_MS = 300_000;
 const CONTEXT_ERROR = /context_length_exceeded|ContextWindowExceeded|maximum context length|exceeds the context/i;
 
 // 回傳 { text, truncated }：truncated 表示後面還有沒讀的，交給 redact 丟掉尾端
@@ -530,7 +531,9 @@ export async function streamChat(config, payload, { signal, onReasoning, onConte
     const idle = new AbortController();
     let idleTimer;
     let closing = false;
-    const armIdle = (ms = config.idleTimeoutMs) => {
+    // 指定 JSON 格式時引擎整段收完才送，思考與回答中途都看不到：閒置逾時給兩倍
+    const idleMs = payload.responseFormat ? Math.min(config.idleTimeoutMs * 2, MAX_JSON_IDLE_MS) : config.idleTimeoutMs;
+    const armIdle = (ms = idleMs) => {
         clearTimeout(idleTimer);
         idleTimer = setTimeout(() => idle.abort(), ms);
     };
