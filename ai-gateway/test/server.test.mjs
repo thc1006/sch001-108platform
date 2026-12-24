@@ -2815,6 +2815,20 @@ test('第一輪上游回 429：閘道等一下重送，學生照常拿到回答'
     }
 });
 
+test('忙線等到總時限的任務不算上游卡住', async () => {
+    const busy = new UpstreamError('busy', '429', { status: 429, retryable: true });
+    const gw = await startGateway({ generate: async () => { throw new GenerationError('timeout', '重試要等', { cause: busy }); } });
+    try {
+        for (let i = 0; i < 3; i++) {
+            const res = await post(gw.base, 'demo-json', { topic: 'x' });
+            assert.equal(res.status, 200, `第 ${i + 1} 個任務被斷路器擋下`);
+            await res.text();
+        }
+    } finally {
+        await gw.stop();
+    }
+});
+
 test('第一輪 429 要求等超過 120 秒：回忙線、不計次', async () => {
     const busy = { status: 429, headers: { 'retry-after': '300' }, body: { error: { message: 'busy', code: '429' } } };
     const gw = await startRealGateway([busy, { content: ['回答'] }], {}, { rateLimitMax: 1 });

@@ -1270,7 +1270,7 @@ export async function generate(config, request, hooks = {}) {
                     }
                     // 等不完總時限就不必等了
                     if (Date.now() + delayMs >= deadlineAt) {
-                        const upstreamWait = err.retryAfter !== undefined ? { retryAfter: err.retryAfter, cause: err } : {};
+                        const upstreamWait = err.retryAfter !== undefined ? { retryAfter: err.retryAfter, cause: err } : busy ? { cause: err } : {};
                         throw fail('timeout', `重試要等 ${delayMs}ms，超過總時限 ${config.taskTimeoutMs}ms`, { rounds: round, ...upstreamWait });
                     }
                     attempt++;
