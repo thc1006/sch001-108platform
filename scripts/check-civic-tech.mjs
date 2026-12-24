@@ -184,6 +184,11 @@ list.forEach((proj, index) => {
         schemaErrors.push(`「${label}」有 recheckNote 卻沒有 recheckAfter，沒有日期就不會提醒`);
     }
 
+    // urlLabel 選填：url 不是專案官網時寫那一頁是什麼
+    if ('urlLabel' in proj && (typeof proj.urlLabel !== 'string' || !proj.urlLabel.trim())) {
+        schemaErrors.push(`「${label}」的 urlLabel 必須是非空字串`);
+    }
+
     // source 選填：{ text, url }，資料不是取自官網時寫出處
     if ('source' in proj) {
         const src = proj.source;
