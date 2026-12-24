@@ -958,7 +958,8 @@ test('dialog：沒有 deadline、有 registrationNote 的競賽，徽章或截�
     for (const [c, s] of cycles) {
         const dField = f.fullDeadline(c, s);
         const badge = f.dialogBadge(s, dField);
-        assert.ok(badge.includes(`下次約 ${s.next} 截止`), `${c.title}：${badge}`);
+        const next = s.closes.split('-')[1] ? `${s.next} 截止` : `${s.next.slice(0, 4)} 年 ${Number(s.closes)} 月截止`;
+        assert.ok(badge.includes(`下次約 ${next}`), `${c.title}：${badge}`);
         if (dField.value.includes('本屆')) assert.ok(!badge.includes('本屆已截止'), `${c.title}：${badge}`);
     }
     // 對話框的截止欄：本屆截止日寫台北的日期，和卡片一致；截止當月寫「下次約」，其他月份寫「每年約」。今天是 2026-11-05。

@@ -349,7 +349,7 @@ test('display：查證過的競賽在卡片上顯示正確的狀態與日期欄'
 
     // 本屆已截止但知道週期：截止欄講本屆，徽章講下次截止日
     assert.deepEqual(card('台灣國際學生創意設計大賽'), {
-        status: '下次約 2027-07-31 截止',
+        status: '下次約 2027 年 7 月截止',
         field: '報名截止',
         label: '本屆 2026-07-15 已截止、每年約 7 月',
         event: '',
@@ -373,7 +373,7 @@ test('display：查證過的競賽在卡片上顯示正確的狀態與日期欄'
 
     // 沒有 deadline、只有 cycle 與賽事日期的條目：就地建一筆，不靠資料裡剛好有這種條目
     assert.deepEqual(page.shown({ deadline: '', cycle: { closes: '11' }, eventStartsAt: '2027-01-25', eventEndsAt: '2027-01-30' }), {
-        status: '每年固定辦理，下次約 2026-11-30 截止',
+        status: '每年固定辦理，下次約 2026 年 11 月截止',
         field: '報名截止',
         label: '每年約 11 月',
         event: '2027-01-25 至 2027-01-30',
