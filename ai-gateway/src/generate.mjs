@@ -177,6 +177,9 @@ const BUSY_RETRIES = 24;
 const BUSY_WAIT_MS = 120_000;
 // 忙線重送的最短間隔：上游給 0 秒或沒給秒數時也不連打，次數用完時大約等了 BUSY_WAIT_MS
 const BUSY_MIN_WAIT_MS = BUSY_WAIT_MS / BUSY_RETRIES;
+// 有些引擎的 JSON 模式放不下或不合格式時回錯誤，不是 finish_reason length（WinLab 的 Qwen3.8：
+// 非串流回 502，串流中送錯誤事件）
+const STRUCTURED_FAILURE = /structured_output_failed|structured output was incomplete|failed the JSON Schema|did not return valid JSON/;
 // 沒帶 Retry-After 的 429 是用量超過或帳號暫停，WinLab 要求至少等 60 秒
 const BUSY_NO_HINT_WAIT_MS = 60_000;
 
@@ -1227,6 +1230,15 @@ export async function generate(config, request, hooks = {}) {
                         } else {
                             pending = { overflow: true, atLeast: overflow.atLeast };
                         }
+                        continue;
+                    }
+                    // 拿掉 response_format、不思考，同一輪重送一次；格式改由下面自己驗，不合的照常重寫。
+                    // 探測（max_tokens=1）帶著 JSON 格式一定失敗，那次不必改思考強度
+                    if (jsonMode && !dropFormat && err instanceof UpstreamError
+                        && (STRUCTURED_FAILURE.test(err.upstreamCode ?? '') || STRUCTURED_FAILURE.test(err.detail ?? ''))) {
+                        dropFormat = true;
+                        if (!pending) forceNoThinking = true;
+                        stats.retries++;
                         continue;
                     }
                     // JSON 已經完整收到、只差結束原因就斷線：直接收下，不必重做一整輪
