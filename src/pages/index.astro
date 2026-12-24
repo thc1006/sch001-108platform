@@ -204,6 +204,7 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
       const resultsContainer = document.getElementById('search-results-container');
       const clearBtn = document.getElementById('search-clear-btn');
       let fuse;
+      let exactFuse;
       let searchData = [];
       let debounceTimer;
       let selectedIndex = -1;
@@ -336,7 +337,18 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
           ],
         };
         fuse = new Fuse(searchData, fuseOptions);
+        // fuse 只比對每個欄位開頭約 40 個字。這一個不看位置、只收完整的查詢字串，補後段的命中。
+        exactFuse = new Fuse(searchData, { ...fuseOptions, ignoreLocation: true, threshold: 0 });
         console.log('🔍 搜尋引擎已準備就緒！共 ' + data.length + ' 筆資料');
+      }
+
+      // fuse 的結果在前、順序不變，後面接只有 exactFuse 找到的。
+      function search(query) {
+        const near = fuse.search(query);
+        const listed = new Set(near.map((r) => r.refIndex));
+        // 超過 32 個字時 Fuse 分段比對，中一段就算，不能當完整字串。
+        const exact = query.length > 32 ? [] : exactFuse.search(query);
+        return near.concat(exact.filter((r) => !listed.has(r.refIndex)));
       }
 
       // 選字途中框裡還有注音符號時不搜，免得打出「ㄏ」就搜出 0 筆，並清掉還沒到的計時器；選完（compositionend）再補搜。
@@ -351,7 +363,7 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
           clearBtn.classList.toggle('hidden', query.length === 0);
           resultsContainer.textContent = '';
           if (query.length > 0) {
-            const results = fuse.search(query);
+            const results = search(query);
             displayResults(results.slice(0, 20), query);
           } else {
             searchInput.setAttribute('aria-expanded', 'false');

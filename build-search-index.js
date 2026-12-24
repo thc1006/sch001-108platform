@@ -305,7 +305,7 @@ function indexJsonDataPage(pageTitle, fileUrl, cfg, pageAnchorIds) {
             .map(f => item[f]).filter(v => typeof v === 'string' && v)
             .map(h => cheerio.load(h).text());
         // 標題用 title 時，name 裡的英文名（Civil IoT、National Treasure）和單位（g0v 社群）放進 tags：
-        // 接在 content 後面的話，Fuse 只比對開頭附近的字，搜不到
+        // 接在 content 後面的話，打錯字時比不到，權重也低
         const aliases = itemTitle !== item.name ? [item.name, item.org] : [];
         const itemTags = [...ITEM_TAG_ARRAY_FIELDS.flatMap(f => (Array.isArray(item[f]) ? item[f] : [])), ...aliases]
             .filter(v => typeof v === 'string' && v);
