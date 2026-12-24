@@ -44,7 +44,7 @@
  *   接續正文的一輪去重疊後沒有新增看得見的字就以 stop 結束，也算沒有淨進展：答案還停在截斷的
  *   地方，不能當成寫完交出去。
  *
- * 每一輪都要放得進模型的 context（qwen3.8-27b-fp8 2026-10-31 實測 65536 tokens），「輸入 + max_tokens」超過就直接
+ * 每一輪都要放得進模型的 context（qwen3.8-flash-next 是 32768 tokens），「輸入 + max_tokens」超過就直接
  * 400，不會自動縮小。估算器（estimateTokens）依字元類別估，對常見中文與英文高估不少、對罕用字與
  * 數字可能低估，所以只拿它做第一步：
  *   - 第一輪：估算的可用額度有上限的九成以上就直接送；更少時先用 max_tokens=1 探一次，從
@@ -485,13 +485,16 @@ function utf8Bytes(value) {
 }
 
 /**
- * 是不是被 vLLM 以 context 長度拒絕？是的話回傳 { limit, atLeast, exact? }。atLeast 只是下界
+ * 是不是以 context 長度拒絕？是的話回傳 { limit, atLeast, exact? }。atLeast 只是下界
  * （vLLM 算的是「上限 − 要求的輸出 + 1」），不是實際的輸入大小，不能拿來算 max_tokens；
- * 新版 vLLM 的「your request has N input tokens」與舊版的「(N in the messages, …)」是精確值，
+ * 新版 vLLM 的「your request has N input tokens」、舊版的「(N in the messages, …)」與
+ * qwen3.8-flash-next 的「prompt (N tokens) + max tokens (M) exceeds the context (C)」是精確值，
  * 放在 exact。
  */
 export function parseContextOverflow(err) {
     if (!(err instanceof UpstreamError) || err.status !== 400 || !err.detail) return null;
+    const flash = err.detail.match(/prompt \((\d+) tokens\) \+ max tokens \(\d+\) exceeds the context \((\d+)\)/i);
+    if (flash) return { limit: Number(flash[2]), exact: Number(flash[1]) };
     const limit = err.detail.match(/maximum context length is (\d+)/i);
     if (!limit) return null;
     const atLeast = err.detail.match(/prompt contains at least (\d+) input tokens/i);

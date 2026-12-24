@@ -161,6 +161,22 @@ test('parseContextOverflow：2026-10-31 WinLab 改成 65536 context 之後的訊
     assert.deepEqual(parseContextOverflow(err), { limit: 65536, atLeast: 65529 });
 });
 
+// qwen3.8-flash-next 超出 context 時的錯誤內容（2026-12-24 實測）
+const flashOverflow = (prompt, maxTokens) => new UpstreamError('misconfigured', 'LLM 服務回應 HTTP 400', {
+    status: 400,
+    detail: `{"error":{"message":"litellm.BadRequestError: OpenAIException - request exceeds the context window: prompt (${prompt} tokens) + max tokens (${maxTokens}) exceeds the context (32768); requests are never truncated.","type":"invalid_request_error","param":null,"code":"400"}}`,
+});
+
+test('parseContextOverflow：qwen3.8-flash-next 的訊息直接給輸入與 context 的大小', () => {
+    assert.deepEqual(parseContextOverflow(flashOverflow(44_212, 16)), { limit: 32768, exact: 44_212 });
+});
+
+test('第一輪被 qwen3.8-flash-next 以 context 拒絕：照訊息裡的輸入大小縮小 max_tokens 重送，不另外探測', async () => {
+    const { result, calls } = await run([{ error: flashOverflow(30_000, 8192) }, { content: ['好'], finish: 'stop' }]);
+    assert.equal(result.content, '好');
+    assert.deepEqual(calls.map((c) => c.maxTokens), [8192, 32_768 - 30_000 - 16]);
+});
+
 test('trimOverlap：中文斷在詞中間、下一輪從整個詞重寫', () => {
     assert.equal(trimOverlap('理由：掌握程式思', '程式思維，能讓學生'), '維，能讓學生');
 });
