@@ -660,19 +660,18 @@ export async function streamChat(config, payload, { signal, onReasoning, onConte
         if (!streaming) {
             armIdle(closingMs);
             const { text, truncated } = await readLimited(res, MAX_ERROR_BODY_BYTES).catch(() => ({ text: '', truncated: false }));
-            const bodyError = parseJsonOrNull(text)?.error;
-            report(Number(bodyError?.code) === 429 ? 429 : res.status);
+            // 狀態碼 200、內容卻是錯誤：帶著 HTTP 狀態的（LiteLLM 的 {"error": {"code": "429"}}）照那個狀態分類；
+            // code 是文字、說的是 context 長度的，當成 400，generate 才認得出來
+            const parsed = parseJsonOrNull(text);
+            const error = parsed?.error && typeof parsed.error === 'object' ? parsed.error : parsed;
+            const isError = Boolean(error && typeof error === 'object' && (error !== parsed || parsed.object === 'error'));
+            report(isError && Number(error.code) === 429 ? 429 : res.status);
             throwIfAborted();
             const mediaType = rawType.split(';')[0].trim().toLowerCase();
             const shape = {
                 mediaType: MEDIA_TYPE.test(mediaType) && redact(mediaType, { secrets }) === mediaType ? mediaType : undefined,
                 ...shapeFields(text),
             };
-            // 狀態碼 200、內容卻是錯誤：帶著 HTTP 狀態的（LiteLLM 的 {"error": {"code": "429"}}）照那個狀態分類；
-            // code 是文字、說的是 context 長度的，當成 400，generate 才認得出來
-            const parsed = parseJsonOrNull(text);
-            const error = parsed?.error && typeof parsed.error === 'object' ? parsed.error : parsed;
-            const isError = Boolean(error && typeof error === 'object' && (error !== parsed || parsed.object === 'error'));
             const words = isError ? [error.type, error.code, error.message].filter((v) => typeof v === 'string').join(' ') : '';
             let status = error && typeof error === 'object' ? Number(error.code) : Number.NaN;
             if (!(status >= 400 && status <= 599) && CONTEXT_ERROR.test(words)) status = 400;
