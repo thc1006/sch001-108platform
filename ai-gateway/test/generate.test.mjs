@@ -1366,6 +1366,14 @@ test('上一輪一個字都沒吐就續寫、又遇到忙線：仍要再發一�
     assert.equal(progress.filter((p) => p.phase === 'retrying').length, 2);
 });
 
+test('上一輪一個字都沒吐就續寫、又遇到忙線：仍要再發一次 retrying', async () => {
+    const { result, progress } = await run([
+        { error: busyNow() }, { finish: 'length' }, { error: busyNow() }, { content: ['好'], finish: 'stop' },
+    ]);
+    assert.equal(result.content, '好');
+    assert.equal(progress.filter((p) => p.phase === 'retrying').length, 2);
+});
+
 test('忙線預設最多重送 24 次', async () => {
     const { impl, calls } = scripted(Array.from({ length: 25 }, () => ({ error: busyNow() })));
     await assert.rejects(generate(config(), { messages: baseMessages }, { streamChatImpl: impl }), { code: 'busy' });
