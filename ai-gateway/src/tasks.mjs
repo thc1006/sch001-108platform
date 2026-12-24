@@ -13,7 +13,7 @@
  *                 maxLength 在 guided decoding 裡是硬上限：模型寫到上限就被切斷，結果卻仍通過驗證，
  *                 學生看到的是半句話。所以要在 instructions 裡明確告訴模型長度，maxLength 只當保險。
  *                 check(value) 檢查 schema 表達不了的規則，schema 通過才呼叫；回傳 null 才算通過，
- *                 否則回傳問題描述。描述會進 log，只能寫路徑與規格，不能寫模型寫的內容；以路徑開頭
+ *                 否則回傳問題描述。描述會附在重寫指令後面給模型，只寫路徑與規格，不寫模型寫的內容；以路徑開頭
  *                 （$.weekly_plan[1].week），JSON-REJECT 才記得到是哪裡。丟出例外算程式錯誤，HTTP 服務回 internal
  *   maxOutputChars 選填，只用在文字任務：回答最多幾個字（算法同 maxLength，另外最多 maxOutputChars × 4
  *                 個 code point）。指令裡的長度模型不一定照做，被輸入誘導時可以一路續寫到用完輪數。
@@ -50,7 +50,7 @@ export class TaskError extends Error {
     /**
      * @param {string} code  invalid_input | format | empty | too_long（文字任務的回答超過 maxOutputChars）
      * @param {string} message
-     * @param {object} [extra]  field；detail 只給 log，不可含使用者或模型寫的內容；
+     * @param {object} [extra]  field；detail 給 log 和重寫指令，不可含使用者或模型寫的內容；
      *                           source、path、rule：輸出不合格的來源、路徑與規則代號（見 schema.mjs 的 SchemaMismatch）
      */
     constructor(code, message, { field, detail, source, path, rule } = {}) {

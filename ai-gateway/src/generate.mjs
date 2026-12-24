@@ -645,7 +645,8 @@ function segmentRatio(tokens, text) {
  *                          累計超過就中止上游，以 incomplete（tooLong）結束，不再開下一輪
  *                          acceptJson(content)：JSON 任務的正文可以交出時回傳 true（其他值都是不收），呼叫端
  *                          交出前用同一套驗證才不會收下不合格的、或重寫其實合格的。沒給就只看是不是完整的
- *                          JSON（可包在 ``` 圍欄裡）而且頂層必填欄位都在
+ *                          JSON（可包在 ``` 圍欄裡）而且頂層必填欄位都在。不收的值帶字串 problem 時，
+ *                          附在重寫指令後面
  * @param {object} [hooks]  signal：呼叫端取消
  *                          onProgress({phase, round, thinkingTokens, writingTokens, reason?, attempt?, delayMs?})：
  *                            phase 為 thinking | writing | continuing | retrying；token 數是串流片段數，
@@ -684,6 +685,7 @@ export async function generate(config, request, hooks = {}) {
     let forceNoThinking = false;
     let dropFormat = false;
     let rejectedJson = false;   // 上一輪的 JSON 寫完了（stop）卻不合格：重寫時不能說它被截斷
+    let rejectedProblem = '';   // 不合格的地方（路徑與規格），附在重寫指令後面
     let nudge = false;          // 上一輪沒有淨進展、這一輪的請求原本會一模一樣：加一句提醒
     let degenerateStreak = 0;   // 連續幾輪沒有淨進展
     let thinkingTokens = 0;
@@ -847,7 +849,8 @@ export async function generate(config, request, hooks = {}) {
             parts = [{ label: '【思考筆記（尚未完成）】\n', text: notes, marks: notesMarks, clamp: clampHeadTailModel }];
             if (force) effort = 'none';
         } else if (mode === 'rewrite') {
-            instruction = rejectedJson ? REFORMAT_JSON_PROMPT : REWRITE_JSON_PROMPT;
+            instruction = !rejectedJson ? REWRITE_JSON_PROMPT
+                : REFORMAT_JSON_PROMPT + (rejectedProblem && `不合格的地方：${rejectedProblem}。`);
             const label = rejectedJson ? '【上一則的回覆】\n' : '【未完成的草稿】\n';
             parts = [{ label, text: draft, marks: draftMarks, clamp: clampHeadTailModel }];
             if (notes.trim()) parts.push({ label: '\n\n【思考筆記】\n', text: notes, marks: notesMarks, clamp: clampHeadTailModel });
@@ -1375,6 +1378,8 @@ export async function generate(config, request, hooks = {}) {
                 if (jsonMode) {
                     const verdict = judge(content);
                     if (verdict === true) return finish({ content: unwrapCodeFence(content), rounds: round, usage, continuations }, round);
+                    // 照字元截，不切開代理對
+                    rejectedProblem = typeof verdict?.problem === 'string' ? [...verdict.problem].slice(0, 200).join('') : '';
                     onReject({ round, reason: verdict });
                     throwIfHookFailed(round);
                 }

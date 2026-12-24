@@ -3551,6 +3551,24 @@ test('acceptJson：不合格的不收下而是重寫，寫完的不說被截斷�
     assert.equal(tooMany.calls[1].messages[3].content, REFORMAT_JSON_PROMPT);
     assert.deepEqual(tooMany.calls[1].responseFormat, format);
 
+    // acceptJson 說出哪裡不合格時，重寫指令附上
+    const named = await run([
+        { content: ['{"items": [1, 2, 3, 4]}'], finish: 'stop' },
+        { content: ['{"items": [1, 2, 3]}'], finish: 'stop' },
+    ], { request: { responseFormat: format, acceptJson: (text) => threeItems(text) || { problem: '$.items 最多 3 項' } } });
+    assert.equal(named.calls[1].messages[3].content, REFORMAT_JSON_PROMPT + '不合格的地方：$.items 最多 3 項。');
+
+    // 每次只附最近一次的原因：太長照字元截到 200，下一次沒給原因就不附
+    const long = '𠮷'.repeat(300);
+    const problems = [{ problem: long }, { problem: 7 }];
+    const stale = await run([
+        { content: ['{"items": [1]}'], finish: 'stop' },
+        { content: ['{"items": [1, 2]}'], finish: 'stop' },
+        { content: ['{"items": [1, 2, 3]}'], finish: 'stop' },
+    ], { request: { responseFormat: format, acceptJson: (text) => threeItems(text) || problems.shift() } });
+    assert.equal(stale.calls[1].messages[3].content, `${REFORMAT_JSON_PROMPT}不合格的地方：${'𠮷'.repeat(200)}。`);
+    assert.equal(stale.calls[2].messages[3].content, REFORMAT_JSON_PROMPT);
+
     const prose = await run([{ content: ['以下是結果：{"items": [1, 2, 3]}'], finish: 'stop' }], { request: { responseFormat: format, acceptJson: threeItems } });
     assert.equal(prose.result.content, '以下是結果：{"items": [1, 2, 3]}');
     assert.equal(prose.calls.length, 1);

@@ -3064,9 +3064,12 @@ test('JSON 任務把交出前的驗證交給 generate（acceptJson）：包在�
         const accept = gw.calls[0].request.acceptJson;
         assert.equal(accept('以下是結果：\n{"answer":"好"}'), true);
         assert.equal(accept('```json\n{"answer":"好"}\n```'), true);
-        // 不收時回傳不合格的來源、路徑與規則代號（generate 只把 true 當成收下）
-        assert.deepEqual(accept('{"answer":"好","extra":1}'), { source: 'schema', path: '$', rule: 'additional' });
-        assert.deepEqual(accept('{"answer":""}'), { source: 'schema', path: '$.answer', rule: 'min_length' });
+        // 不收時回傳不合格的來源、路徑、規則代號與說明（generate 只把 true 當成收下）；解析失敗不附說明
+        const extra = accept('{"answer":"好","extra":1}');
+        assert.deepEqual(extra, { source: 'schema', path: '$', rule: 'additional', problem: '$ 有規格外的屬性' });
+        const short = accept('{"answer":""}');
+        assert.deepEqual([short.source, short.path, short.rule], ['schema', '$.answer', 'min_length']);
+        assert.match(short.problem, /^\$\.answer /);
         assert.deepEqual(accept('不是 JSON'), { source: 'parse', path: undefined, rule: 'SyntaxError' });
         assert.equal(gw.calls[1].request.acceptJson, undefined);
     } finally {
@@ -3103,6 +3106,7 @@ test('study-plan 的週次重複：generate 不收下，照寫完卻不合格的
         assert.equal(upstream.requests.length, 2);
         // 重寫用的是 REFORMAT_JSON_PROMPT（寫完卻不合格），不是說被截斷的 REWRITE_JSON_PROMPT
         assert.match(upstream.requests[1].body.messages.at(-1).content, /^你上一則的回覆不是一份符合要求的 JSON/);
+        assert.match(upstream.requests[1].body.messages.at(-1).content, /不合格的地方：\$\.weekly_plan\[1\]\.week 應為 Week 3-4。$/);
         const reject = logs.find((l) => l.tag === 'JSON-REJECT')?.fields;
         assert.deepEqual([reject?.round, reject?.source, reject?.path, reject?.rule], [1, 'check', '$.weekly_plan[1].week', 'check']);
     } finally {
