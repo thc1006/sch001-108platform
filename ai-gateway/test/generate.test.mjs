@@ -1423,6 +1423,22 @@ test('JSON 格式不符之後重送又失敗：記著上游已經生成過；探
     assert.equal((await failure([{ error: mismatch() }, { error: busy() }], long)).stats.generated, undefined);
 });
 
+test('忙線等待中取消會標記；其他錯誤的退避中取消不標', async () => {
+    const mark = async (error) => {
+        const abort = new AbortController();
+        // 非忙線的錯誤只在續寫輪重送
+        const { impl } = scripted([{ content: ['一'], finish: 'length' }, { error }]);
+        const cfg = config({ continuationRetries: 1, retryBaseMs: 60_000, retryMaxMs: 60_000, taskTimeoutMs: 900_000 });
+        return generate(cfg, { messages: baseMessages }, {
+            streamChatImpl: impl,
+            signal: abort.signal,
+            onProgress: (p) => { if (p.phase === 'retrying') setImmediate(() => abort.abort()); },
+        }).then(() => null, (err) => [err.code, err.abortedWhileBusy]);
+    };
+    assert.deepEqual(await mark(new UpstreamError('busy', '429', { status: 429, retryable: true, retryAfter: 30 })), ['aborted', true]);
+    assert.deepEqual(await mark(new UpstreamError('unavailable', '503', { status: 503, retryable: true })), ['aborted', undefined]);
+});
+
 test('忙線預設最多重送 24 次', async () => {
     const { impl, calls } = scripted(Array.from({ length: 25 }, () => ({ error: busyNow() })));
     await assert.rejects(generate(config(), { messages: baseMessages }, { streamChatImpl: impl }), { code: 'busy' });
