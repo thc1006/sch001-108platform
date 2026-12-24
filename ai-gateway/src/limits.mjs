@@ -201,20 +201,24 @@ export class Breaker {
         return this.trial;
     }
 
-    /** 收到上游的回應標頭 */
+    /** 收到上游的回應標頭。回傳清掉之前的卡住次數，給 refused() 放回去 */
     success() {
+        const cleared = this.count;
         this.count = 0;
-        if (this.openUntil === null) return;
-        this.openUntil = null;
-        this.trial = null;
-        this.onChange({ state: 'closed' });
+        if (this.openUntil !== null) {
+            this.openUntil = null;
+            this.trial = null;
+            this.onChange({ state: 'closed' });
+        }
+        return cleared;
     }
 
     /**
      * 收到 429：上游有回應，只是還沒收下。斷開後去試的任務收到它就恢復，其他任務排得進來；
-     * 卡住的次數不清
+     * 卡住的次數不清。restore：串流裡才回 429 時，把同一個請求的 success() 清掉的次數放回去
      */
-    refused() {
+    refused(restore = 0) {
+        this.count = Math.max(this.count, restore);
         if (this.openUntil === null) return;
         this.openUntil = null;
         this.trial = null;

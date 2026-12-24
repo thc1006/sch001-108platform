@@ -122,9 +122,9 @@ test('onResponse：串流一開始就是 429 錯誤事件，再回報一次 429�
     const word = `data: ${JSON.stringify({ choices: [{ delta: { content: '字' } }] })}\n\n`;
     await withUpstream([{ rawChunks: [error] }, { rawChunks: [word, error] }], async (up) => {
         const statuses = [];
-        const onResponse = (status) => statuses.push(status);
+        const onResponse = (status, late) => statuses.push(late ? `${status} late` : status);
         await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse }), { code: 'busy' });
-        assert.deepEqual(statuses, [200, 429]);
+        assert.deepEqual(statuses, [200, '429 late']);
         statuses.length = 0;
         await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse }), { code: 'busy' });
         assert.deepEqual(statuses, [200]);
