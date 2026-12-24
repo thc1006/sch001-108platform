@@ -75,7 +75,8 @@
  *
  * 接續輪遇到可重試的上游錯誤（429 忙線、連線中斷、閒置逾時，探測時遇到的也一樣），在總時限內
  * 退避重試；有 Retry-After 就照它等，沒有就指數退避再乘上 0.5～1 的隨機倍數（同時失敗的任務才不會
- * 同時重送），等不完總時限就提早放棄。忙線另有最短間隔與每一輪的上限。接續輪失敗會把前面幾分鐘的成果全部丟掉。第一輪只有 429
+ * 同時重送），等不完總時限就提早放棄。忙線照 Retry-After 等（最短 5 秒），沒給秒數的等 60 秒，
+ * 每一輪各有次數與時間上限。接續輪失敗會把前面幾分鐘的成果全部丟掉。第一輪只有 429
  * 重送（名額可能正被同一個帳號的其他服務佔著），其他錯誤讓使用者自己重按。
  *
  * 文字任務串流給呼叫端的文字（onContent）與最後回傳的 content 保證逐字相同：每一輪開頭與
@@ -182,6 +183,8 @@ const BUSY_MIN_WAIT_MS = BUSY_WAIT_MS / BUSY_RETRIES;
 const STRUCTURED_FAILURE = /structured_output_failed|structured output was incomplete|failed the JSON Schema|did not return valid JSON/;
 // 沒帶 Retry-After 的 429 是用量超過或帳號暫停，WinLab 要求至少等 60 秒
 const BUSY_NO_HINT_WAIT_MS = 60_000;
+// 忙線等這麼久的再發一次 retrying，畫面才不會一直停在「正在重新嘗試」
+const REPEAT_NOTICE_MS = 30_000;
 
 const LANGUAGE_REMINDER = '全程使用台灣繁體中文與台灣用語，不要出現任何簡體字。';
 // 引用前文用的括號：一般文章幾乎不會出現，前文本身含「」時邊界也不會混淆
@@ -1265,16 +1268,12 @@ export async function generate(config, request, hooks = {}) {
                             nudge = false;
                         }
                     }
-                    // 忙線與其他錯誤各算各的退避
-                    const step = busy ? busyAttempt : attempt - busyAttempt;
-                    let delayMs = err.retryAfter !== undefined
-                        ? err.retryAfter * 1000
-                        : Math.round(Math.min(config.retryMaxMs ?? RETRY_MAX_MS, (config.retryBaseMs ?? RETRY_BASE_MS) * 2 ** step) * (0.5 + random() / 2));
-                    if (busy) {
-                        delayMs = Math.max(delayMs, err.retryAfter === undefined
-                            ? config.busyNoHintWaitMs ?? BUSY_NO_HINT_WAIT_MS
-                            : config.busyMinWaitMs ?? BUSY_MIN_WAIT_MS);
-                    }
+                    // 忙線照上游給的秒數等（有下限），沒給秒數的固定等很久；其他錯誤沒給秒數時指數退避
+                    let delayMs;
+                    if (busy && err.retryAfter === undefined) delayMs = config.busyNoHintWaitMs ?? BUSY_NO_HINT_WAIT_MS;
+                    else if (busy) delayMs = Math.max(err.retryAfter * 1000, config.busyMinWaitMs ?? BUSY_MIN_WAIT_MS);
+                    else if (err.retryAfter !== undefined) delayMs = err.retryAfter * 1000;
+                    else delayMs = Math.round(Math.min(config.retryMaxMs ?? RETRY_MAX_MS, (config.retryBaseMs ?? RETRY_BASE_MS) * 2 ** (attempt - busyAttempt)) * (0.5 + random() / 2));
                     // 等的是上游指定的時間（Retry-After）時，錯誤帶著它，閘道照忙線回報、轉告要等多久
                     if (err.retryAfter > MAX_RETRY_WAIT_SECONDS) {
                         throw fail('busy', `上游要求等 ${err.retryAfter} 秒，超過在請求裡等的上限 ${MAX_RETRY_WAIT_SECONDS} 秒`, {
@@ -1296,7 +1295,7 @@ export async function generate(config, request, hooks = {}) {
                         busyAttempt++;
                         busyWaitedMs += delayMs;
                     }
-                    if (!busy || !retryShown) {
+                    if (!busy || !retryShown || delayMs >= REPEAT_NOTICE_MS) {
                         retryShown = true;
                         onProgress({ phase: 'retrying', round, attempt, delayMs, thinkingTokens, writingTokens });
                         throwIfHookFailed(round);
