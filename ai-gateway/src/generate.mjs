@@ -1264,6 +1264,8 @@ export async function generate(config, request, hooks = {}) {
                         });
                     }
                     if (busy && (busyAttempt >= (config.busyRetries ?? BUSY_RETRIES) || busyWaitedMs + delayMs > BUSY_WAIT_MS)) {
+                        // 等過還是忙：閘道改給自己的忙線秒數，不叫學生照上游那幾秒馬上再試
+                        if (busyAttempt > 0) err.busyExhausted = true;
                         throw attach(err, round);
                     }
                     // 等不完總時限就不必等了

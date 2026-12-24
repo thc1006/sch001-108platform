@@ -1349,6 +1349,23 @@ test('忙線的 Retry-After 給 0 秒：至少等 5 秒', async (t) => {
     assert.equal(calls.length, 2);
 });
 
+test('忙線等過還是忙：錯誤標上 busyExhausted；一次都沒等的不標', async () => {
+    const failure = async (cfg, errors) => {
+        const { impl } = scripted(errors.map((error) => ({ error })));
+        return generate(config(cfg), { messages: baseMessages }, { streamChatImpl: impl }).then(() => null, (err) => err);
+    };
+    assert.equal((await failure({ busyRetries: 1 }, [busyNow(), busyNow()])).busyExhausted, true);
+    assert.equal((await failure({ busyRetries: 0 }, [busyNow()])).busyExhausted, undefined);
+});
+
+test('上一輪一個字都沒吐就續寫、又遇到忙線：仍要再發一次 retrying', async () => {
+    const { result, progress } = await run([
+        { error: busyNow() }, { finish: 'length' }, { error: busyNow() }, { content: ['好'], finish: 'stop' },
+    ]);
+    assert.equal(result.content, '好');
+    assert.equal(progress.filter((p) => p.phase === 'retrying').length, 2);
+});
+
 test('忙線預設最多重送 24 次', async () => {
     const { impl, calls } = scripted(Array.from({ length: 25 }, () => ({ error: busyNow() })));
     await assert.rejects(generate(config(), { messages: baseMessages }, { streamChatImpl: impl }), { code: 'busy' });

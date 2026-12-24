@@ -381,6 +381,7 @@ function describeError(err, { tokensSeen = true, jitter }) {
     if (err instanceof UpstreamError) {
         // Retry-After: 0 原樣傳下去的話，前端會立刻重打
         if (err.code === 'busy') {
+            if (err.busyExhausted) return { code: 'busy', retryable: true, retryAfter: Math.max(jitter(30), err.retryAfter ?? 0), upstream: err };
             return { code: 'busy', retryable: true, retryAfter: err.retryAfter === undefined ? jitter(30) : Math.max(1, err.retryAfter), upstream: err };
         }
         if (err.code === 'timeout') return { code: 'timeout', retryable: true, upstream: err };
