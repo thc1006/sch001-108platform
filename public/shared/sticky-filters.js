@@ -11,15 +11,15 @@
  *
  * 在 360px（iPhone SE、多數舊 Android）競賽頁只剩 24% 的畫面在顯示內容。
  *
- * 作法：向下捲動時把面板整個移出畫面，向上捲動、回到頂端、或焦點進入面板時立刻
+ * 作法：向下捲動時讓面板整個讓開、看不到，向上捲動、回到頂端、或焦點進入面板時立刻
  * 還原。這是行動裝置上熟悉的模式，且保留「稍微往上滑就能改條件」的即時性；
  * 直接取消 sticky 會逼使用者一路捲回頂端才能改篩選，在上百筆的清單上很麻煩。
  *
- * 面板釘住之後才移走。位移量是照它釘在 header 下方的位置算的，面板還在文件流的原位時
- * 套上去，會往上蓋住前面的內容，原位留下一塊空白。
+ * 面板釘住之後才讓開。面板還在文件流的原位時讓開，原位會留下一塊空白。
  *
- * 用 transform 而不是改 height／display：sticky 元素被 transform 位移時，它在
- * 文件流中佔的位置不變，所以下方內容不會跳動。（已實測確認位移 < 2px。）
+ * 讓開時只用 clip-path 從下緣往上裁掉，面板的版面位置不動，下方內容不會跳動。不能用 transform
+ * 移出畫面：焦點移進面板、或報讀軟體把虛擬游標指到的元素捲到看得見時，瀏覽器照畫面外的位置算，
+ * 面板是 sticky、捲了也不會跟著動，整頁就往上跳。虛擬游標的捲動沒有焦點事件，script 攔不到。
  *
  * 用法：在要套用的元素上加 data-autohide-filters。
  */
@@ -36,6 +36,9 @@
     // 面板加上 header 最多佔視窗高度的這個比例，超過就不釘住，至少留四分之一給內容。3/4 讓 360x640 的
     // 手機上每一頁的面板都還釘得住（線上課程的面板最高，載入 Noto Sans TC 後加上 header 約 450px）。
     var FIT_RATIO = 3 / 4;
+    // 露出時四周留 2rem 給陰影和焦點框。用 inset() 而不是 none，轉場才能內插。
+    var SHOWN = 'inset(-2rem)';
+    var HIDDEN = 'inset(0 0 100% 0)';
 
     var panels = [];
     // 同一個寬度下看過的最大視窗高度。螢幕鍵盤彈出時視窗變矮，焦點在輸入框裡時用它判斷，面板才不會跟著
@@ -45,7 +48,7 @@
 
     function setup(el) {
         var cs = window.getComputedStyle(el);
-        // 讀出它釘在哪個高度，位移量才算得準。
+        // 讀出它釘在哪個高度，判斷有沒有釘住、蓋到哪裡都要用。
         var topPx = parseFloat(cs.top);
         if (!isFinite(topPx)) topPx = 0;
 
@@ -56,11 +59,11 @@
             lastInteract: 0,
         };
 
-        el.style.willChange = 'transform';
+        el.style.clipPath = SHOWN;
 
         el.addEventListener('focusin', function () {
-            // 鍵盤使用者 tab 進來時必須立刻現身，否則焦點會在畫面外
-            reveal(p);
+            // 焦點移進來時要立刻露出，否則焦點框看不到
+            revealNow(p);
             p.lastInteract = Date.now();
         });
         el.addEventListener('input', function () { p.lastInteract = Date.now(); });
@@ -108,37 +111,39 @@
     function reveal(p) {
         if (!p.hidden) return;
         p.hidden = false;
-        p.el.style.transform = '';
+        p.el.style.clipPath = SHOWN;
+    }
+
+    /** revealNow 不帶動畫露出面板，進行中的露出轉場也直接跳到底。 */
+    function revealNow(p) {
+        var transition = p.el.style.transition;
+        p.el.style.transition = 'none';
+        reveal(p);
+        // 讀一次樣式讓值立刻生效，放回轉場後才不會再動畫。
+        window.getComputedStyle(p.el).clipPath;
+        p.el.style.transition = transition;
     }
 
     function conceal(p) {
         if (p.hidden) return;
         unpad();
-        // 面板本身高度 ＋ 它與視窗頂端的距離，才能完全離開畫面
-        var h = p.el.getBoundingClientRect().height;
         p.hidden = true;
-        p.el.style.transform = 'translateY(-' + Math.ceil(h + p.topPx + 2) + 'px)';
+        p.el.style.clipPath = HIDDEN;
     }
 
     /**
-     * pinned 判斷面板是否已釘在 header 下方。rect 含 transform，扣掉才是排版的位置，兩個值同時讀，
-     * 位移動畫進行中也對得上。CSS zoom 會放大 rect，computed top 不會，門檻要乘上 zoom。
+     * pinned 判斷面板是否已釘在 header 下方。CSS zoom 會放大 rect，computed top 不會，門檻要乘上 zoom。
      * @param {{el: Element, topPx: number}} p @returns {boolean}
      */
     function pinned(p) {
         if (window.getComputedStyle(p.el).position !== 'sticky') return false;
         var zoom = p.el.currentCSSZoom || 1;
-        return p.el.getBoundingClientRect().top - shift(p) <= p.topPx * zoom + 0.5;
-    }
-
-    /** shift 回傳面板目前的垂直位移，含進行中的轉場。 @param {{el: Element}} p @returns {number} */
-    function shift(p) {
-        return new DOMMatrixReadOnly(window.getComputedStyle(p.el).transform).m42;
+        return p.el.getBoundingClientRect().top <= p.topPx * zoom + 0.5;
     }
 
     /**
-     * covers 回傳面板釘在 header 下方時的下緣，面板沒釘住或讓開時回傳 0。看狀態不看目前的位移：
-     * 面板正在滑回來時位移還是負的，但很快就會蓋住焦點。
+     * covers 回傳面板釘在 header 下方時的下緣，面板沒釘住或讓開時回傳 0。看狀態不看目前裁掉多少：
+     * 面板正在露出來時還沒蓋住焦點，但很快就會蓋住。
      * @param {{el: Element, topPx: number, hidden: boolean}} p @returns {number}
      */
     function covers(p) {
@@ -187,7 +192,7 @@
 
     /**
      * hides 回傳釘在 header 下方的面板會不會蓋住鍵盤焦點。焦點從面板 Tab 到後面的卡片時，瀏覽器把卡片
-     * 捲到畫面中間，可能正好在面板底下；用 Shift+Tab 往回走時，往上捲的位移又會讓面板滑回來。
+     * 捲到畫面中間，可能正好在面板底下；用 Shift+Tab 往回走時，往上捲又會讓面板露出來。
      * @param {{el: Element, topPx: number}} p @param {Element | null} el @returns {boolean}
      */
     function hides(p, el) {
@@ -207,28 +212,19 @@
 
         function applyTransition() {
             // 尊重使用者的減少動態偏好：仍然讓開空間，只是不做動畫
-            var t = reduce.matches ? 'none' : 'transform .22s cubic-bezier(.4,0,.2,1)';
+            var t = reduce.matches ? 'none' : 'clip-path .22s cubic-bezier(.4,0,.2,1)';
             for (var i = 0; i < panels.length; i++) panels[i].el.style.transition = t;
         }
         applyTransition();
         if (reduce.addEventListener) reduce.addEventListener('change', applyTransition);
 
-        // 焦點移進讓開或正在滑回來的面板時，瀏覽器照它在畫面外的位置把元素捲到畫面中間，
-        // 360x740 時整頁往上跳約 400px（#202）。在瀏覽器捲動之前，先不帶動畫把面板放回去。
-        function revealNow(p) {
-            p.el.style.transition = 'none';
-            reveal(p);
-            // 讀一次樣式，位移立刻生效，接著放回轉場也不會再動畫。
-            window.getComputedStyle(p.el).transform;
-            applyTransition();
-        }
         // 容器快捲完時面板被往上推，桌機寬度也一樣。元素被 header 蓋住時瀏覽器不捲，在畫面上方時捲到
         // 畫面中段。要自己捲到 header 下方，多留 8px 給焦點框。
         function uncover(p, target) {
             var dy = target.getBoundingClientRect().top - p.topPx * (p.el.currentCSSZoom || 1);
             if (dy < 8) window.scrollBy({ top: dy - 8, behavior: 'instant' });
         }
-        // 用滑鼠或觸控點面板時，焦點在 mousedown 移動。這時放回面板，click 會落到別的元素上。
+        // 用滑鼠或觸控點面板時，焦點在 mousedown 移動。這時捲動頁面，click 會落到別的元素上。
         var pressing = false;
         document.addEventListener('mousedown', function () {
             pressing = true;
@@ -241,9 +237,7 @@
             if (e.relatedTarget) pad(e.relatedTarget);
             for (var i = 0; i < panels.length; i++) {
                 var p = panels[i];
-                if (!p.el.contains(e.relatedTarget)) continue;
-                if (shift(p) < 0) revealNow(p);
-                uncover(p, e.relatedTarget);
+                if (p.el.contains(e.relatedTarget)) uncover(p, e.relatedTarget);
             }
         }, true);
         // 沒有元素有焦點時按 Tab 不會有 focusout，focusin 的 relatedTarget 是 null。這時 Firefox 已經捲完，
@@ -268,10 +262,9 @@
             for (var i = 0; i < panels.length; i++) {
                 var p = panels[i];
                 if (!p.el.contains(e.target)) continue;
-                if (shift(p) < 0) {
-                    revealNow(p);
-                    window.scrollTo({ top: tabY, behavior: 'instant' });
-                }
+                // 讓開的面板被容器推出畫面時，瀏覽器已經捲過，捲回去再由 uncover() 捲到 header 下方。
+                // 面板自己的 focusin 在這之後才跑，p.hidden 還是讓開時的值。
+                if (p.hidden) window.scrollTo({ top: tabY, behavior: 'instant' });
                 uncover(p, e.target);
             }
         }, true);

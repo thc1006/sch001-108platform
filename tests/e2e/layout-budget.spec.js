@@ -20,7 +20,7 @@
 const { test, expect } = require('@playwright/test');
 const { readdirSync } = require('node:fs');
 const path = require('node:path');
-const { settleFilters } = require('./settle-filters');
+const { settleFilters, panelShown } = require('./settle-filters');
 
 const BASE = process.env.SITE_BASE_URL || 'http://localhost:8001';
 const DIST = path.resolve(__dirname, '../../.link-root/sch001-108platform');
@@ -76,7 +76,7 @@ async function measure(page) {
         const vw = window.innerWidth;
 
         // 捲動一律用 behavior:'instant'，取樣前等幾個 animation frame（見 settle），不用固定的 sleep。
-        // 捲動瞬間完成之後，要等的只剩 sticky-filters.js 在 rAF 裡套上的 transform，等 frame 就是
+        // 捲動瞬間完成之後，要等的只剩 sticky-filters.js 在 rAF 裡讓開面板，等 frame 就是
         // 等它，時機確定也快：#111 實測，每次取樣固定 sleep 320ms 時單頁量測約 1990ms，等兩個
         // frame 約 220ms。
         //
@@ -88,18 +88,13 @@ async function measure(page) {
         // 就不走這段動畫，所以 instant 反而更接近實際情形，取樣位置也變成確定值。
         const jumpTo = (y) => window.scrollTo({ top: y, behavior: 'instant' });
         // 三個 frame，不是兩個。實測（competitions.html、360x640、reduce）捲動之後，
-        // 面板的 transform 是在第 2 個 frame 才套上去的：
-        //
-        //   scrollTo 當下   transform: none      top=68    ← 面板整片還在畫面上
-        //   第 1 個 frame   transform: none      top=68
-        //   第 2 個 frame   translateY(-409px)   top=-341  ← 這裡才生效
+        // 面板是在第 2 個 frame 才讓開的。
         //
         // 因為 sticky-filters.js 的 onScroll 是在 scroll 事件裡「再排一個 rAF」。兩個
         // frame 剛好夠，但餘裕只有「同一個 frame 內 callback 的先後順序」：sticky 的
         // rAF 在 frame 1 的 scroll 事件中註冊，我們的第二個 rAF 在 frame 1 的 callback
         // 中註冊，所以前者排在前面。任何人在那條鏈上多加一層 rAF，兩個 frame 就會在
-        // 面板還在畫面上時取值，測試照樣通過而遮蔽比例被低估。第三個 frame
-        // 把餘裕變成一整個 frame，代價是每次取樣多約 16ms。
+        // 面板讓開之前取值。第三個 frame 把餘裕變成一整個 frame，代價是每次取樣多約 16ms。
         const settle = () =>
             new Promise((resolve) => {
                 requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -178,7 +173,16 @@ async function measure(page) {
             if (r.bottom <= 0 || r.top >= vh) continue;
             pinned.push({ el: cands[i], r });
         }
-        const outer = pinned.filter((p) => !pinned.some((q) => q.el !== p.el && q.el.contains(p.el)));
+        // 讓開的面板位置沒動，只是被裁掉。裡面一個點都點不到就不算遮住畫面。
+        const painted = ({ el, r }) => {
+            if (!el.closest('[data-autohide-filters]')) return true;
+            const x = Math.min(vw - 1, Math.max(0, r.left + r.width / 2));
+            return [r.top + 2, (r.top + r.bottom) / 2, r.bottom - 2].some((y) => {
+                const hit = document.elementFromPoint(x, Math.min(vh - 1, Math.max(0, y)));
+                return !!hit && el.contains(hit);
+            });
+        };
+        const outer = pinned.filter((p) => !pinned.some((q) => q.el !== p.el && q.el.contains(p.el))).filter(painted);
 
         const bands = outer.map((p) => [Math.max(0, p.r.top), Math.min(vh, p.r.bottom)]).sort((a, b) => a[0] - b[0]);
         let covered = 0, s0 = null, e0 = null;
@@ -430,14 +434,6 @@ test.describe('篩選面板的還原行為（360x640）', () => {
 
     const URL = `${BASE}/sch001-108platform/advanced-resources/competitions.html`;
 
-    /** 面板目前是否露出在畫面上 */
-    const visible = (page) =>
-        page.evaluate(() => {
-            const el = document.querySelector('[data-autohide-filters]');
-            const r = el.getBoundingClientRect();
-            return r.bottom > 8 && r.top < window.innerHeight;
-        });
-
     // 和 measure() 一樣用 instant：<html> 掛了 motion-safe:scroll-smooth，兩個參數的 scrollBy 會走平滑捲動。
     async function scrollBy(page, dy) {
         await page.evaluate((d) => window.scrollBy({ top: d, behavior: 'instant' }), dy);
@@ -450,10 +446,10 @@ test.describe('篩選面板的還原行為（360x640）', () => {
 
         await scrollBy(page, 1200);
         await scrollBy(page, 300);
-        expect(await visible(page), '向下捲動後面板應讓開畫面').toBe(false);
+        expect(await panelShown(page), '向下捲動後面板應讓開畫面').toBe(false);
 
         await scrollBy(page, -300);
-        expect(await visible(page), '向上捲動後面板必須立刻回來').toBe(true);
+        expect(await panelShown(page), '向上捲動後面板必須立刻回來').toBe(true);
     });
 
     test('回到頁面頂端一定看得到面板', async ({ page }) => {
@@ -462,11 +458,11 @@ test.describe('篩選面板的還原行為（360x640）', () => {
 
         await scrollBy(page, 1500);
         await scrollBy(page, 300);
-        expect(await visible(page)).toBe(false);
+        expect(await panelShown(page)).toBe(false);
 
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
         await settleFilters(page);
-        expect(await visible(page), '回到頂端時面板必須露出').toBe(true);
+        expect(await panelShown(page), '回到頂端時面板必須露出').toBe(true);
     });
 
     test('鍵盤焦點進入面板時必須現身，否則焦點會停在畫面外', async ({ page }) => {
@@ -475,12 +471,12 @@ test.describe('篩選面板的還原行為（360x640）', () => {
 
         await scrollBy(page, 1500);
         await scrollBy(page, 300);
-        expect(await visible(page)).toBe(false);
+        expect(await panelShown(page)).toBe(false);
 
         // 不加 preventScroll 的話，focus() 捲動頁面時面板也會因為焦點在內而還原，測不到 focusin。
         await page.evaluate(() => document.getElementById('search-input').focus({ preventScroll: true }));
         await settleFilters(page);
-        expect(await visible(page), '面板內的元素取得焦點時，面板必須回到畫面上').toBe(true);
+        expect(await panelShown(page), '面板內的元素取得焦點時，面板必須回到畫面上').toBe(true);
     });
 
     test('桌機寬度不套用（垂直空間充足，不需要讓開）', async ({ page }) => {
@@ -490,7 +486,7 @@ test.describe('篩選面板的還原行為（360x640）', () => {
 
         await scrollBy(page, 1200);
         await scrollBy(page, 300);
-        expect(await visible(page), '桌機上面板應維持釘住').toBe(true);
+        expect(await panelShown(page), '桌機上面板應維持釘住').toBe(true);
     });
 });
 
@@ -500,11 +496,11 @@ test.describe('篩選面板釘住之前不讓開', () => {
     const STEP = 120;
     const PIN_TOP = 64; // top-16，header 的高度
 
-    /** panel 回傳面板的上下緣，以及 transform 的 Y 位移。 */
+    /** panel 回傳面板的上下緣，以及有沒有讓開。 */
     const panel = (page) =>
         page.locator('[data-autohide-filters]').evaluate((el) => {
             const r = el.getBoundingClientRect();
-            return { top: r.top, bottom: r.bottom, shift: new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 };
+            return { top: r.top, bottom: r.bottom, concealed: getComputedStyle(el).clipPath.includes('100%') };
         });
 
     async function scrollTo(page, y) {
@@ -525,11 +521,11 @@ test.describe('篩選面板釘住之前不讓開', () => {
     // 面板正上方的標題。
     const heading = (page) => page.locator('[data-autohide-filters]').locator('xpath=preceding-sibling::h2[1]');
 
-    /** expectInPlace 檢查面板沒有位移，也沒有蓋到上方的標題。 */
+    /** expectInPlace 檢查面板沒有讓開，也沒有蓋到上方的標題。 */
     async function expectInPlace(page, when) {
         const nav = await panel(page);
         const l = await heading(page).evaluate((el) => el.getBoundingClientRect().toJSON());
-        expect(nav.shift, `${when}：面板沒釘住就被往上移`).toBe(0);
+        expect(nav.concealed, `${when}：面板沒釘住就讓開`).toBe(false);
         expect(nav.top >= l.bottom || nav.bottom <= l.top, `${when}：面板蓋到標題`).toBe(true);
     }
 
@@ -544,14 +540,16 @@ test.describe('篩選面板釘住之前不讓開', () => {
             await stepDown(page, 0, nearHeading, (y) => expectInPlace(page, `捲到 ${y}`));
 
             await stepDown(page, nearHeading, pinnedAt + 2 * STEP);
-            expect((await panel(page)).bottom, '面板釘住後再往下捲，要移出畫面').toBeLessThanOrEqual(0);
+            expect((await panel(page)).concealed, '面板釘住後再往下捲，要讓開').toBe(true);
+            expect(await panelShown(page)).toBe(false);
 
             await scrollTo(page, pinnedAt + STEP);
             expect((await panel(page)).top, '往上捲時面板回到 header 下方').toBeCloseTo(PIN_TOP, 0);
+            expect(await panelShown(page), '往上捲時面板要看得到').toBe(true);
 
             // 讓開之後一次往上捲到沒釘住的位置，面板要還原；再往下捲到差 2px 才釘住，仍不能讓開。
             await scrollTo(page, pinnedAt + 2 * STEP);
-            expect((await panel(page)).bottom).toBeLessThanOrEqual(0);
+            expect((await panel(page)).concealed).toBe(true);
             await scrollTo(page, pinnedAt - 150);
             await expectInPlace(page, '讓開後往上捲到釘住點上方 150px');
             await scrollTo(page, pinnedAt - 2);
@@ -559,33 +557,32 @@ test.describe('篩選面板釘住之前不讓開', () => {
         });
     }
 
-    // 往上捲開始還原、位移動畫還在跑時又往下捲。rect 含動畫中的位移，不扣掉的話沒釘住的面板會被當成釘住。
-    test('resource-map 360x640：位移動畫進行中也照排版位置判斷', async ({ page }) => {
+    // 往上捲開始還原、轉場還在跑時又往下捲到沒釘住的位置，面板不能再讓開。
+    test('resource-map 360x640：轉場進行中也照排版位置判斷', async ({ page }) => {
         await page.setViewportSize({ width: 360, height: 640 });
         await page.goto(RESOURCE_MAP, { waitUntil: 'networkidle' });
         const pinnedAt = (await panel(page)).top - PIN_TOP;
         await scrollTo(page, pinnedAt + 2 * STEP);
-        expect((await panel(page)).bottom).toBeLessThanOrEqual(0);
+        expect((await panel(page)).concealed).toBe(true);
 
         const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
-        // 動畫拉長到 60 秒再停在起點，面板的位移維持在讓開時的值，不受機器快慢影響。
-        await page.locator('[data-autohide-filters]').evaluate((el) => { el.style.transition = 'transform 60s linear'; });
+        // 轉場拉長到 60 秒再停在起點，不受機器快慢影響。
+        await page.locator('[data-autohide-filters]').evaluate((el) => { el.style.transition = 'clip-path 60s linear'; });
         await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), pinnedAt - 50);
         await frames();
         const paused = await page.locator('[data-autohide-filters]').evaluate((el) => {
             const [a] = el.getAnimations();
-            if (!a) return null;
+            if (!a) return false;
             a.pause();
             a.currentTime = 0;
-            return { style: el.style.transform, shift: new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 };
+            return true;
         });
-        expect(paused, '前置：往上捲之後要有還原的動畫').not.toBeNull();
-        expect(paused.style).toBe('');
-        expect(paused.shift).toBeLessThan(-100);
+        expect(paused, '前置：往上捲之後要有還原的轉場').toBe(true);
 
         await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), pinnedAt - 30);
         await frames();
-        expect(await page.locator('[data-autohide-filters]').evaluate((el) => el.style.transform), '沒釘住的面板又被讓開').toBe('');
+        await page.locator('[data-autohide-filters]').evaluate((el) => el.getAnimations().forEach((a) => a.finish()));
+        expect((await panel(page)).concealed, '沒釘住的面板又被讓開').toBe(false);
     });
 
     // html 設了 CSS zoom 時，rect 會放大，computed top 不會。
@@ -597,12 +594,12 @@ test.describe('篩選面板釘住之前不讓開', () => {
         const pinnedAt = (await panel(page)).top - pinTop;
 
         await stepDown(page, 0, pinnedAt + 2 * STEP);
-        expect((await panel(page)).bottom, '面板釘住後再往下捲，要移出畫面').toBeLessThanOrEqual(0);
+        expect((await panel(page)).concealed, '面板釘住後再往下捲，要讓開').toBe(true);
         await scrollTo(page, pinnedAt + STEP);
         expect((await panel(page)).top, '往上捲時面板回到 header 下方').toBeCloseTo(pinTop, 0);
     });
 
-    test('resource-map 360x640：面板釘住之前不位移', async ({ page }) => {
+    test('resource-map 360x640：面板釘住之前不讓開', async ({ page }) => {
         await page.setViewportSize({ width: 360, height: 640 });
         await page.goto(RESOURCE_MAP, { waitUntil: 'networkidle' });
         const pinnedAt = (await panel(page)).top - PIN_TOP;
@@ -610,12 +607,13 @@ test.describe('篩選面板釘住之前不讓開', () => {
         expect(pinnedAt).toBeGreaterThan(160 + STEP);
 
         await stepDown(page, 0, pinnedAt - 10, async (y) => {
-            expect((await panel(page)).shift, `捲到 ${y}：面板沒釘住就被往上移`).toBe(0);
+            expect((await panel(page)).concealed, `捲到 ${y}：面板沒釘住就讓開`).toBe(false);
         });
     });
 });
 
-// 焦點移進讓開的面板時，瀏覽器照它在畫面外的位置把元素捲到畫面中間，360x740 時整頁往上跳約 400px（#202）。
+// 焦點移進讓開的面板時整頁不能捲。用 translateY 移出畫面讓開的話，瀏覽器照畫面外的位置把元素捲到畫面中間，
+// 360x740 時整頁往上跳約 400px（#202）。
 test.describe('焦點移回讓開的面板時整頁不跳', () => {
     test.use({ viewport: { width: 360, height: 740 } });
     const PIN_TOP = 64;
@@ -625,13 +623,12 @@ test.describe('焦點移回讓開的面板時整頁不跳', () => {
         competitions: `${BASE}/sch001-108platform/advanced-resources/competitions.html`,
     };
 
-    /** state 回傳捲動位置、面板的位置、位移、轉場長度，以及焦點是否在面板裡。 */
+    /** state 回傳捲動位置、面板的位置、有沒有讓開、轉場長度，以及焦點是否在面板裡。 */
     const state = (page) =>
         page.locator('[data-autohide-filters]').evaluate((el) => {
-            const r = el.getBoundingClientRect();
             const cs = getComputedStyle(el);
             return {
-                y: window.scrollY, top: r.top, bottom: r.bottom, shift: new DOMMatrixReadOnly(cs.transform).m42,
+                y: window.scrollY, top: el.getBoundingClientRect().top, concealed: cs.clipPath.includes('100%'),
                 transition: cs.transitionDuration, inPanel: el.contains(document.activeElement),
             };
         });
@@ -658,7 +655,7 @@ test.describe('焦點移回讓開的面板時整頁不跳', () => {
             await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
             await settleFilters(page);
         }
-        expect((await state(page)).bottom, '前置：面板要讓開').toBeLessThanOrEqual(0);
+        expect(await panelShown(page), '前置：面板要讓開').toBe(false);
         await page.locator('[data-after-panel]').evaluate((el) => el.focus({ preventScroll: true }));
         return state(page);
     }
@@ -669,7 +666,7 @@ test.describe('焦點移回讓開的面板時整頁不跳', () => {
         expect(after.inPanel, `${when}：焦點要在面板裡`).toBe(true);
         expect(Math.abs(after.y - before.y), `${when}：整頁從 ${before.y} 捲到 ${after.y}`).toBeLessThanOrEqual(1);
         expect(after.top, `${when}：面板要回到 header 下方`).toBeCloseTo(PIN_TOP, 0);
-        expect(after.shift).toBe(0);
+        expect(await panelShown(page), `${when}：面板要看得到`).toBe(true);
         return after;
     }
 
@@ -691,7 +688,7 @@ test.describe('焦點移回讓開的面板時整頁不跳', () => {
             await settleFilters(page);
             const after = await state(page);
             expect(after.inPanel).toBe(false);
-            expect(after.bottom, '面板要維持讓開').toBeLessThanOrEqual(0);
+            expect(after.concealed, '面板要維持讓開').toBe(true);
             expect(after.y).toBeGreaterThanOrEqual(before.y - 1);
         });
 
@@ -779,15 +776,15 @@ test.describe('焦點移回讓開的面板時整頁不跳', () => {
             await expectPinned(page, before, '點一下搜尋框');
         });
     });
-    /** pauseAnimation 等面板的轉場開始，停在 ms 毫秒處，回傳面板的位移。 */
+    /** pauseAnimation 等面板的轉場開始，停在 ms 毫秒處，回傳有沒有等到。 */
     const pauseAnimation = (page, ms) =>
         page.locator('[data-autohide-filters]').evaluate(async (el, ms) => {
             for (let i = 0; i < 30 && !el.getAnimations().length; i++) await new Promise(requestAnimationFrame);
             const [a] = el.getAnimations();
-            if (!a) return null;
+            if (!a) return false;
             a.pause();
             a.currentTime = ms;
-            return new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+            return true;
         }, ms);
 
     const MOVES = {
@@ -802,12 +799,13 @@ test.describe('焦點移回讓開的面板時整頁不跳', () => {
     for (const [how, move] of Object.entries(MOVES)) {
         test(`competitions：面板正在滑回來時用 ${how} 把焦點移進面板`, async ({ page }) => {
             await conceal(page, PAGES.competitions);
-            // 轉場拉長到 60 秒並停在起點，面板開始滑回來，位置還在畫面外。
+            // 轉場拉長到 60 秒並停在起點，面板開始露出來，看起來還是讓開的。
             await page.locator('[data-autohide-filters]').evaluate((el) => {
-                el.style.transition = 'transform 60s linear';
+                el.style.transition = 'clip-path 60s linear';
                 window.scrollBy({ top: -20, behavior: 'instant' });
             });
-            expect(await pauseAnimation(page, 0), '前置：面板要停在畫面外').toBeLessThan(-100);
+            expect(await pauseAnimation(page, 0), '前置：面板要有還原的轉場').toBe(true);
+            expect(await panelShown(page), '前置：面板要停在看不到的地方').toBe(false);
             const before = await state(page);
             await move(page);
             await settleFilters(page);
@@ -827,7 +825,9 @@ test.describe('焦點移回讓開的面板時整頁不跳', () => {
                         el.addEventListener('transitionrun', () => {
                             const b = document.getElementById('search-clear');
                             b.hidden = false;
-                            const at = { y: window.scrollY, shift: new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 };
+                            const r = el.getBoundingClientRect();
+                            const hit = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
+                            const at = { y: window.scrollY, revealed: !!hit && el.contains(hit) };
                             const send = (type) => b.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
                             send('mousedown');
                             if (focusButton) b.focus({ preventScroll: true });
@@ -841,7 +841,7 @@ test.describe('焦點移回讓開的面板時整頁不跳', () => {
                 focusButton,
             );
             expect(at, '前置：往上捲時面板要用轉場滑回來').not.toBeNull();
-            expect(at.shift, '前置：點的時候面板還在畫面外').toBeLessThan(-100);
+            expect(at.revealed, '前置：點的時候面板還沒露完').toBe(false);
             await settleFilters(page);
             await expectPinned(page, at, `點 ×（${how}）`);
             expect(await page.evaluate(() => document.activeElement.id)).toBe('search-input');
@@ -905,24 +905,29 @@ test.describe('焦點移回讓開的面板時整頁不跳', () => {
         await conceal(page, PAGES.competitions);
         await scrollBackToPanel(page);
         await page.locator('[data-autohide-filters]').evaluate((el) => {
-            el.style.transition = 'transform 60s linear';
+            el.style.transition = 'clip-path 60s linear';
             window.scrollBy({ top: 60, behavior: 'instant' });
         });
-        expect(await pauseAnimation(page, 15000), '前置：面板要讓開到一半').toBeLessThan(-50);
+        expect(await pauseAnimation(page, 15000), '前置：面板要有讓開的轉場').toBe(true);
         const at = await page.locator('[data-autohide-filters]').evaluate((el) => {
+            const middle = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+            const hits = (node, p) => node.contains(document.elementFromPoint(p.x, p.y));
+            const panel = el.getBoundingClientRect();
+            // 下緣已經裁掉、上面還看得到的狀態。
+            if (hits(el, { x: panel.left + panel.width / 2, y: panel.bottom - 4 })) return null;
             const button = [...el.querySelectorAll('button')]
                 .filter((b) => b.checkVisibility())
-                .find((b) => b.getBoundingClientRect().top > 80);
+                .find((b) => b.getBoundingClientRect().top > 80 && hits(b, middle(b.getBoundingClientRect())));
             window.__clicked = null;
             document.addEventListener('click', (e) => { window.__clicked = button.contains(e.target); }, { capture: true, once: true });
-            const r = button.getBoundingClientRect();
-            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+            return middle(button.getBoundingClientRect());
         });
+        expect(at, '前置：面板要讓開到一半').not.toBeNull();
         await press(at);
         return page.evaluate(() => window.__clicked);
     }
 
-    // 焦點在 mousedown 移進面板，這時把面板放回原位，click 會落到別的元素上。
+    // 焦點在 mousedown 移進面板，這時移動面板或捲動頁面，click 會落到別的元素上。
     test('competitions：面板讓開到一半時用滑鼠點裡面的按鈕', async ({ page }) => {
         expect(await pressWhileConcealing(page, (at) => page.mouse.click(at.x, at.y))).toBe(true);
     });
@@ -951,7 +956,7 @@ test.describe('焦點移回讓開的面板時整頁不跳', () => {
             await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), top);
             await settleFilters(page);
         }
-        expect((await state(page)).bottom, '前置：面板要讓開').toBeLessThanOrEqual(0);
+        expect((await state(page)).concealed, '前置：面板要讓開').toBe(true);
     }
 
     /** watchFocus 記下焦點移進來的當下，元素上緣在 header 下方幾 px。 */
@@ -1006,14 +1011,14 @@ test.describe('焦點移回讓開的面板時整頁不跳', () => {
         await expectUncovered(page, '頁底 Tab');
     });
 
-    // 往上捲一點，面板滑回來、沒有位移，但還被容器推在 header 底下。
+    // 往上捲一點，面板露出來了，但還被容器推在 header 底下。
     test('reading-list 740x480：頁底往上捲一點之後，從頁尾 Shift+Tab 回到面板', async ({ page }) => {
         await page.setViewportSize({ width: 740, height: 480 });
         await toBottom(page, READING_LIST);
         await page.evaluate(() => window.scrollBy({ top: -20, behavior: 'instant' }));
         await settleFilters(page);
         const s = await state(page);
-        expect(s.shift, '前置：面板沒有位移').toBe(0);
+        expect(s.concealed, '前置：面板沒有讓開').toBe(false);
         expect(s.top, '前置：面板被推到 header 底下').toBeLessThan(PIN_TOP);
         await page.locator('footer a[href]').first().evaluate((el) => el.focus({ preventScroll: true }));
         await watchFocus(page);

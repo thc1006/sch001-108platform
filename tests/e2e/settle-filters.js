@@ -1,12 +1,12 @@
-// 篩選面板測試共用的等待。
+// 篩選面板測試共用的工具。
 // 檔名不是 *.spec.js，Playwright 不會把它當成測試執行。
 const { expect } = require('@playwright/test');
 
 /**
  * settleFilters 等篩選面板的狀態定下來：捲動位置連續 3 個 frame 不變，面板也沒有進行中的動畫。
- * 前提是 sticky-filters.js 在捲動後的下一個 frame 就改 transform，目前是在 rAF 裡改；反應晚了
+ * 前提是 sticky-filters.js 在捲動後的下一個 frame 就改面板的樣式，目前是在 rAF 裡改；反應晚了
  * 幾個 frame 的話，例如用 setTimeout 延後 100ms，這裡可能在面板開始動之前就回傳。
- * 面板動畫設定的時間連同 delay 超過 300ms 也算失敗。比的是設定值，不受 CPU 忙碌影響。
+ * 面板轉場設定的時間連同 delay 超過 300ms 也算失敗。比的是設定值，不受 CPU 忙碌影響。
  * @param {import('@playwright/test').Page} page
  */
 async function settleFilters(page) {
@@ -33,7 +33,19 @@ async function settleFilters(page) {
             throw new Error(`${e.message}\n面板沒有定下來：${JSON.stringify(s)}`);
         });
     const { longest } = await settled.jsonValue();
-    expect(longest, '面板的位移動畫連同 delay 要在 300ms 內跑完').toBeLessThanOrEqual(300);
+    expect(longest, '面板的轉場連同 delay 要在 300ms 內跑完').toBeLessThanOrEqual(300);
 }
 
-module.exports = { settleFilters };
+/**
+ * panelShown 回傳面板中心點是不是畫面上看得到、點得到的。讓開的面板位置沒變，只是被裁掉，
+ * 只看 getBoundingClientRect() 分不出來。
+ * @param {import('@playwright/test').Page} page @returns {Promise<boolean>}
+ */
+const panelShown = (page) =>
+    page.locator('[data-autohide-filters]').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && el.contains(hit);
+    });
+
+module.exports = { settleFilters, panelShown };
