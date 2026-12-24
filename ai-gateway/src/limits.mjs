@@ -15,7 +15,7 @@
  * 第三個來源只會拿到 503。沒有身分驗證的公開服務，依來源的限制本來就擋不住握有多個 IP
  * 的人，把 CLIENT_MAX_INFLIGHT 壓得更低只會先傷到共用 NAT 的整班學生。
  *
- * 名額空出來時先給進行中任務最少的來源，一樣多的才照到達順序。只照到達順序的話，佔滿名額的
+ * 名額空出來時先給進行中任務最少的來源（剛結束的那個任務也算），一樣多的才照到達順序。只照到達順序的話，佔滿名額的
  * 來源只要隨時排著幾個請求，每個名額空出來都由它自己接手，別人排到逾時。這只決定排隊的人誰
  * 先輪到：名額沒滿時請求直接開始，閘道閒著時一個來源就能拿走全部名額，每個佔到任務結束。
  * 它佔住的名額最晚在任務的時限（tasks.mjs 的 timeoutMs，沒設就是 LLM_TASK_TIMEOUT_MS）內
@@ -118,10 +118,11 @@ export class SlotGate {
         return () => {
             if (released) return;
             released = true;
+            // 扣掉自己之前先挑下一位。先扣的話，只有一個名額時沒有任何進行中的任務，就退回照到達順序
+            const next = this.#order()[0];
             const left = this.running.get(key) - 1;
             if (left > 0) this.running.set(key, left);
             else this.running.delete(key);
-            const next = this.#order()[0];
             if (next) {
                 // 名額直接轉給下一位，inflight 不變
                 this.waiters.splice(this.waiters.indexOf(next), 1);
