@@ -2701,6 +2701,21 @@ test('斷路器：上游回了狀態碼（408、429、401）、連不上、收�
     }
 });
 
+test('斷路器：先收到 429、重送後卡住，仍算卡住', async () => {
+    const gw = await startGateway({
+        generate: async (request, hooks) => {
+            hooks.onResponse(429);
+            throw hungError();
+        },
+    });
+    try {
+        for (let n = 0; n < 2; n++) await (await post(gw.base, 'demo-json', { topic: 'x' })).text();
+        assert.ok(gw.gateway.breaker.wait() > 0);
+    } finally {
+        await gw.stop();
+    }
+});
+
 // 一個接一個跑的話，後一個收到標頭時會把計數歸零；兩個同時跑，都先收到標頭、之後才逾時
 test('斷路器：兩個同時進行的任務都收到標頭之後才逾時，不算卡住', async () => {
     const fail = deferred();
@@ -2793,6 +2808,18 @@ test('第一輪上游回 429：閘道等一下重送，學生照常拿到回答'
         assert.equal(events.at(-1).data.result, '回答');
         assert.equal(events.filter((e) => e.event === 'progress' && e.data.phase === 'retrying').length, 1);
         assert.equal(gw.upstream.requests.length, 3);
+    } finally {
+        await gw.stop();
+    }
+});
+
+test('第一輪 429 要求等超過 120 秒：回忙線、不計次', async () => {
+    const busy = { status: 429, headers: { 'retry-after': '300' }, body: { error: { message: 'busy', code: '429' } } };
+    const gw = await startRealGateway([busy, { content: ['回答'] }], {}, { rateLimitMax: 1 });
+    try {
+        const last = (await readEvents(await post(gw.base, 'demo-md', { question: 'q' }))).at(-1);
+        assert.deepEqual(pick(last.data, ['code', 'retryable', 'retryAfter']), { code: 'busy', retryable: true, retryAfter: 300 });
+        assert.equal((await readEvents(await post(gw.base, 'demo-md', { question: 'q' }))).at(-1).event, 'done');
     } finally {
         await gw.stop();
     }

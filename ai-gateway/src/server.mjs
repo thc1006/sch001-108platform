@@ -1042,7 +1042,9 @@ export function createGateway({
                 signal: abort.signal,
                 onProgress,
                 onContent: task.output.type === 'markdown' ? (text) => sendDelta(traditional(clean(text))) : undefined,
-                onResponse: () => {
+                onResponse: (status) => {
+                    // 429 是還沒收下：不算上游有回應，之後卡住仍要算進斷路器
+                    if (status === 429) return;
                     firsts.byte ??= Date.now();
                     breaker.success();
                 },
@@ -1106,8 +1108,10 @@ export function createGateway({
             // 沒用到 GPU 的請求不算次數：尖峰時依 Retry-After 重試的整班學生，不該在負載退了之後
             // 反而被自己的重試鎖住。包括上游在第一個 token 之前就回忙線（429）、連不上、逾時，或任何
             // protocol 錯誤（維護頁面、看不懂的串流），但不包括沒有串流、直接寫完的回答
-            const upstreamRefused = failedWith instanceof UpstreamError && !failedWith.generated
-                && ['busy', 'unavailable', 'protocol'].includes(failedWith.code);
+            const upstreamRefused = (failedWith instanceof UpstreamError && !failedWith.generated
+                && ['busy', 'unavailable', 'protocol'].includes(failedWith.code))
+                // 上游要求等太久、generate 沒重送的忙線
+                || (failedWith instanceof GenerationError && failedWith.code === 'busy');
             if (!generationStarted || (!tokensSeen && (upstreamRefused || isTimeout(failedWith)))) {
                 ticket.refund();
                 usage.unstart(prefix);
@@ -1126,7 +1130,7 @@ export function createGateway({
             if (handle.queued) queueMs = Date.now() - queuedAt;
             const tokens = result?.usage ?? failedWith?.usage;
             const stats = result?.stats ?? failedWith?.stats;
-            // queue 從送出 SSE 標頭算起。firstByte 含探測與錯誤的回應；WinLab 開始處理才送標頭，
+            // queue 從送出 SSE 標頭算起。firstByte 含探測與錯誤的回應（429 不算）；WinLab 開始處理才送標頭，
             // 所以也含它的排隊
             log(outcome === 'ok' ? 'info' : 'warn', 'TASK', {
                 id: requestId,
