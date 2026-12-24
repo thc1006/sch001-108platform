@@ -127,6 +127,10 @@ test('onResponse：串流一開始就是 429 錯誤事件，再回報一次 429�
         await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse }), { code: 'busy' });
         assert.deepEqual(statuses, [200]);
     });
+    await withUpstream([{ rawChunks: [error] }], async (up) => {
+        const own = new Error('呼叫端的錯誤');
+        await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse: (status) => { if (status === 429) throw own; } }), (err) => err === own);
+    });
 });
 
 test('送出的請求：固定路徑不帶 query、只有白名單欄位、帶 key 與標頭', async () => {
