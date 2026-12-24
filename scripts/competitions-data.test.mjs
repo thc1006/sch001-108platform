@@ -755,11 +755,10 @@ test('data：官網明講「尚未公布」的競賽不得被補上猜測日期'
     assert.equal(purple.eventStartsAt, '2027-04-06');
     assert.equal(purple.eventEndsAt, '2027-04-15');
 
-    // SEAMO 官網首頁 2026-11-01 列出 SEAMO X 2027：「Registration Deadline 15 Nov 2026, 23:55 PM」，沒有標時區，
-    // 只收各地前 40%，不填 deadline。
+    // SEAMO X 2027 的報名 2026-12-24 已截止（首頁寫 11/28，規章頁寫 11/14）；2027 年主賽日期未公布。
     const seamo = find('東南亞數學奧林匹亞');
     assert.equal(seamo.deadline, '');
-    assert.equal(seamo.registrationNote, 'SEAMO X 限各地前 40% · 11/15 截止');
+    assert.equal(seamo.registrationNote, '延伸賽 SEAMO X 已截止，2027 主賽日期未公布');
 
     // Embracing Our Differences 的官方投稿平台逐字顯示「There are presently no open calls for submissions.」
     for (const needle of ['Embracing Our Differences', 'John Locke']) {
