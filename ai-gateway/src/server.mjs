@@ -414,13 +414,17 @@ function describeError(err, { tokensSeen = true, jitter }) {
 }
 
 // generate 收下 JSON 的標準跟交出前的 finalizeOutput 一樣（見 generate 的 acceptJson）。
-// 不收時回傳不合格的來源、路徑與規則代號，generate 交回 onReject 記 log
+// 不收時回傳不合格的來源、路徑與規則代號，generate 交回 onReject 記 log；problem 給重寫指令用，不進 log
 function acceptsJson(task, content) {
     try {
         finalizeOutput(task, content);
         return true;
     } catch (err) {
-        if (err instanceof TaskError) return { source: err.source, path: err.path, rule: err.rule };
+        // schema 與 check 的描述只有路徑和規格；解析失敗的描述帶著正文片段，不附
+        if (err instanceof TaskError) {
+            const reason = { source: err.source, path: err.path, rule: err.rule };
+            return err.source === 'parse' ? reason : { ...reason, problem: err.detail };
+        }
         throw err;
     }
 }
