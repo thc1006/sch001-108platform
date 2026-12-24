@@ -154,20 +154,21 @@
       "title": "民生公共物聯網",
       "theme": "環境感測資料",
       "org": "國家科學及技術委員會主辦的政府計畫",
-      "url": "https://history.colife.org.tw/",
-      "description": "整合空氣品質、水資源、地震、災防的感測資料。計畫已經結束，原平台連不上，歷史資料公告提供到 2026 年 12 月 1 日，要用的資料請在那之前下載。",
+      "url": "https://scidm.nchc.org.tw/zh_TW/organization/civiliot",
+      "description": "整合空氣品質、水資源、地震、災防的感測資料。計畫已經結束，原平台連不上，公告的資料服務期限 2026 年 12 月 1 日也過了。做空氣品質的題目，可以用環境部公開的測站資料。",
       "tools": [
-        { "name": "歷史資料下載", "url": "https://history.colife.org.tw/", "note": "「空氣品質／環境部_國家空品測站」每個月一個壓縮檔，有測站名稱、經緯度和每小時的 PM2.5，最新一個整月的檔案是 2025 年 8 月" }
+        { "name": "環境部歷年監測資料", "url": "https://airtw.moenv.gov.tw/CHT/Query/His_Data.aspx", "note": "國家空品測站的逐時資料，按年份和空品區下載壓縮檔，每個測站一個 CSV，有每小時的 PM2.5，可以下載 2025 年整年" },
+        { "name": "歷史資料下載", "url": "https://history.colife.org.tw/", "note": "民生公共物聯網的下載網站，有水資源、氣象、地震、災防和空品微型感測器的資料；網站憑證在 2026 年 11 月過期，瀏覽器會出現憑證警告" }
       ],
       "topic": "離學校最近的空品測站，PM2.5 上下學時段和半夜差多少？",
-      "steps": "在歷史資料下載的「空氣品質／環境部_國家空品測站」下載一個月的檔案，用 Google 試算表打開 CSV（Excel 要用 UTF-8 匯入，測站名稱才不會變亂碼），篩出離學校最近的測站，算出各時段的 PM2.5 平均，畫成折線圖。",
+      "steps": "在環境部歷年監測資料選年份、按「查詢」，下載學校所在空品區的全年逐時資料。解壓縮後，用 Google 試算表或 Excel 打開離學校最近測站的 CSV，把「測項」篩成 PM2.5；00 到 23 的欄位是各個小時的濃度。挑一個月，算出上下學時段和半夜的平均，畫成圖比較。",
       "source": {
         "text": "原平台的公告",
         "url": "https://web.archive.org/web/20260713212740id_/https://ci.taiwan.gov.tw/dsp/"
       },
-      "sourceCheckedAt": "2026-10-31",
-      "recheckAfter": "2026-11-22",
-      "recheckNote": "做完一件就把它從這段刪掉，全部做完才刪這兩欄。每件名稱後面寫下一次要看的日子，recheckAfter 設成其中最早那天的前一個週日，看門狗在 recheckAfter 之後的週一列出。卡片的 description 或 status 改了，閘道 ai-gateway/src/task-catalog.mjs 的 civic-tech-suggestion 第 8 項一起改，merge 後照閘道 README 的「換版」重新部署；要拿掉卡片，就照 #193 2026-11-01 留言列的地方改，另外搜尋寫死 civil-iot 的地方。憑證，下次 2026-11-23：*.colife.org.tw 的憑證 2026-11-21 到期，憑證透明度紀錄上國網中心過去三次在到期前 4–22 天續簽。這張卡片連 history；競賽頁的全國中小學科學探究競賽和生命科學學群的 highlights 連 sciexplore 和 sciexplore2026，sciexplore 轉到 sciexplore2026，這兩個和 history 不在同一台。各看送出的憑證 notAfter：都換了就刪掉這件；沒換就在連到它的地方寫明瀏覽器會出現憑證警告，下次設一週後，換了再拿掉警告。資料服務，下次 2026-12-07：原平台公告提供到 2026-12-01，之後規劃移轉。查組織頁 https://scidm.nchc.org.tw/zh_TW/organization/civiliot 有沒有移轉公告，以及 history.colife.org.tw 還能不能下載。同一頁「環境部智慧城鄉空品微型感測器即時資料API」資料集的資源頁上，「最新一筆 PM2.5 感測資料」回傳的 phenomenonTime 可以看服務停了沒；2026-11-04 查時它的主機整台 TCP 連線逾時，2026-10-29 還連得上。卡片沒有連即時資料 API，結果不用寫進 description。description 的「要用的資料請在那之前下載」一定要改。移轉了，url、tools、steps 改到新平台，刪掉這件；沒移轉、還能下載，下次設一個月後；沒移轉也不能下載，就在公民科技看門狗的 issue 決定卡片去留，留下就把 url、tools、steps 改成還能用的資料、status 改成 dormant，再刪掉這件。",
+      "sourceCheckedAt": "2026-12-24",
+      "recheckAfter": "2026-12-27",
+      "recheckNote": "做完一件就把它從這段刪掉，全部做完才刪這兩欄。每件名稱後面寫下一次要看的日子，recheckAfter 設成其中最早那天的前一個週日，看門狗在 recheckAfter 之後的週一列出。卡片的 description 或 status 改了，閘道 ai-gateway/src/task-catalog.mjs 的 civic-tech-suggestion 第 8 項一起改，merge 後照閘道 README 的「換版」重新部署；要拿掉卡片，就照 #193 2026-11-01 留言列的地方改，另外搜尋寫死 civil-iot 的地方。憑證，下次 2026-12-31：歷史資料下載網站送出的憑證 2026-11-21 到期，2026-12-24 查還沒換。換了就把 tools「歷史資料下載」note 裡的憑證警告拿掉，刪掉這件；沒換，下次設一週後。資料服務，下次 2027-01-24：2026-12-24 查，卡片 url 的組織頁沒有移轉公告，歷史資料下載略過憑證錯誤還能列出和下載檔案，組織頁上的即時資料 API 有當天的資料。原平台公告的服務期限已過，空氣品質的主要下載來源改成環境部。組織頁公告移轉了，url 和「歷史資料下載」改到新平台，刪掉這件；沒公告、還能下載，下次設一個月後；不能下載了，就拿掉「歷史資料下載」，即時資料 API 也停了的話，在公民科技看門狗的 issue 決定卡片去留，留下就把 status 改成 dormant，最後刪掉這件。",
       "subjects": ["自然科學（地球科學）", "資訊科技"],
       "competencies": ["A2", "B2"],
       "sdgs": [11, 13],
