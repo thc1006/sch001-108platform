@@ -75,8 +75,8 @@
  *
  * 接續輪遇到可重試的上游錯誤（429 忙線、連線中斷、閒置逾時，探測時遇到的也一樣），在總時限內
  * 退避重試；有 Retry-After 就照它等，沒有就指數退避再乘上 0.5～1 的隨機倍數（同時失敗的任務才不會
- * 同時重送），等不完總時限就提早放棄。第一輪失敗讓使用者自己重按就好，但接續輪失敗會把前面幾分鐘
- * 的成果全部丟掉。
+ * 同時重送），等不完總時限就提早放棄。接續輪失敗會把前面幾分鐘的成果全部丟掉。第一輪只有 429
+ * 重送（名額可能正被同一個帳號的其他服務佔著），其他錯誤讓使用者自己重按。
  *
  * 文字任務串流給呼叫端的文字（onContent）與最後回傳的 content 保證逐字相同：每一輪開頭與
  * 正文中間的空白先暫存，確定不是退化才送；接續輪的開頭再緩衝到確定不會形成更長的重疊，
@@ -171,6 +171,10 @@ const RETRY_BASE_MS = 2_000;
 const RETRY_MAX_MS = 30_000;
 // 上游要求等更久的，不在請求裡等：學生看著畫面等、名額也一直佔著。直接回忙線，轉告要等多久
 const MAX_RETRY_WAIT_SECONDS = 120;
+// 429 忙線另外算：qwen3.8-flash-next 每個人同時只收 1 個請求，同一個帳號的其他服務正在用時，
+// 第一輪也會收到。一個任務最多重送 24 次、累計最多等 120 秒（照 Retry-After 的 5 秒大約就是兩分鐘）
+const BUSY_RETRIES = 24;
+const BUSY_WAIT_MS = 120_000;
 
 const LANGUAGE_REMINDER = '全程使用台灣繁體中文與台灣用語，不要出現任何簡體字。';
 // 引用前文用的括號：一般文章幾乎不會出現，前文本身含「」時邊界也不會混淆
@@ -683,6 +687,11 @@ export async function generate(config, request, hooks = {}) {
     const continuations = [];
     const usage = { promptTokens: 0, completionTokens: 0, reasoningTokens: 0 };
     const stats = { retries: 0, probes: 0, rewrites: 0 };
+    let busyTries = 0;         // 整個任務合計的忙線重送
+    let busyWaitedMs = 0;
+    // 畫面已經停在「自動重試」。忙線每次重送都再發一次 retrying 的話，畫面文字換來換去，
+    // 螢幕閱讀器每 5 秒唸一次
+    let retryShown = false;
 
     const partial = () => {
         if (!jsonMode) return content.trim() ? content : draft;
@@ -792,6 +801,7 @@ export async function generate(config, request, hooks = {}) {
     const maxTaskChars = config.maxRounds * config.maxTokens * MAX_CHARS_PER_TOKEN;
     let receivedChars = 0;
     const receive = (text) => {
+        retryShown = false;
         receivedChars += String(text).length;
         if (receivedChars > maxTaskChars) {
             throw new UpstreamError('protocol', `上游送來的思考與正文累計超過 ${maxTaskChars} 字元`);
@@ -992,6 +1002,7 @@ export async function generate(config, request, hooks = {}) {
             currentRound = round;
             const roundBegin = content;
             if (round > 1) {
+                retryShown = false;
                 onProgress({ phase: 'continuing', round, reason: continuations.at(-1), thinkingTokens, writingTokens });
                 throwIfHookFailed(round);
             }
@@ -1001,7 +1012,8 @@ export async function generate(config, request, hooks = {}) {
             let roundStart;           // 這一次嘗試開始前的正文（重試時是斷線前已送出的部分）
             let tailDropped = false;  // 這一輪寫到最後退化成一大串空白（已丟掉）
             let squeezed = false;     // 這一輪的正文中間壓過退化的空白（正文的 token 比例因此不準）
-            let attempt = 0;
+            let attempt = 0;          // 這一輪的重送次數（退避時間照它算）
+            let busyAttempt = 0;      // 其中因忙線的
             let contextRetries = 0;
             let rewriteSent = false;  // 這一輪的 JSON 重寫已經送出過（stats.rewrites 每輪只算一次）
             const caps = { carry: Infinity, maxTokens: Infinity, measured: null };
@@ -1219,7 +1231,10 @@ export async function generate(config, request, hooks = {}) {
                         return finish({ content: unwrapCodeFence(content), rounds: round, usage, continuations }, round);
                     }
                     const retries = config.continuationRetries ?? CONTINUATION_RETRIES;
-                    const retryable = round > 1 && err instanceof UpstreamError && err.retryable && attempt < retries;
+                    // 忙線哪一輪都等（見 BUSY_RETRIES）；其他錯誤只有接續輪重送
+                    const busy = err instanceof UpstreamError && err.code === 'busy';
+                    const retryable = err instanceof UpstreamError && err.retryable
+                        && (busy || (round > 1 && attempt - busyAttempt < retries));
                     if (!retryable) throw attach(err, round);
                     // 這次嘗試已經送出去的正文收不回來：當成又截斷了一次，下一次從那裡接著寫（這段沒有
                     // 用量可查，比例不明）；還在緩衝的開頭直接丟掉，重試會再寫一次
@@ -1244,14 +1259,25 @@ export async function generate(config, request, hooks = {}) {
                             rounds: round, retryAfter: err.retryAfter, cause: err,
                         });
                     }
+                    if (busy && (busyTries >= (config.busyRetries ?? BUSY_RETRIES) || busyWaitedMs + delayMs > BUSY_WAIT_MS)) {
+                        throw attach(err, round);
+                    }
                     // 等不完總時限就不必等了
                     if (Date.now() + delayMs >= deadlineAt) {
                         const upstreamWait = err.retryAfter !== undefined ? { retryAfter: err.retryAfter, cause: err } : {};
                         throw fail('timeout', `重試要等 ${delayMs}ms，超過總時限 ${config.taskTimeoutMs}ms`, { rounds: round, ...upstreamWait });
                     }
                     attempt++;
-                    onProgress({ phase: 'retrying', round, attempt, delayMs, thinkingTokens, writingTokens });
-                    throwIfHookFailed(round);
+                    if (busy) {
+                        busyAttempt++;
+                        busyTries++;
+                        busyWaitedMs += delayMs;
+                    }
+                    if (!busy || !retryShown) {
+                        retryShown = true;
+                        onProgress({ phase: 'retrying', round, attempt, delayMs, thinkingTokens, writingTokens });
+                        throwIfHookFailed(round);
+                    }
                     try {
                         await sleep(delayMs, combined);
                     } catch {

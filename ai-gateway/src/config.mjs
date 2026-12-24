@@ -301,7 +301,8 @@ function toBlockSources(env, name, warn) {
  *                         沒設的話標頭一律不採用，因為直接連進來的人自己填的值不能信。
  *                         信任的是位址：同一個位址連進來的其他程式（k3s 上的主機與 hostNetwork
  *                         pod）送的標頭也會被採信
- *   LLM_CONCURRENCY       同時進行的任務數（預設 4，上限 8 = key 的並行上限）
+ *   LLM_CONCURRENCY       同時進行的任務數（預設 1，上限 8）。qwen3.8-flash-next 每人同時只收 1 個
+ *                         請求（同一人的所有 key 合計），多送的立刻回 429
  *   LLM_MAX_QUEUE         最多排幾個（預設 8）
  *   QUEUE_TIMEOUT_MS      最多排多久（預設 240000 = 4 分鐘）。WinLab 忙的時候，進行中的任務光等
  *                         第一個位元組就要一兩分鐘，排隊的人要等得比這久才輪得到
@@ -352,7 +353,7 @@ export function loadServerConfig(env = process.env, { warn = (msg) => console.wa
         allowedOrigins: toOrigins(env, 'ALLOWED_ORIGINS', ['https://thc1006.github.io'], warn),
         clientIpHeader,
         trustedProxies,
-        concurrency: toInt(env, 'LLM_CONCURRENCY', 4, 1, 8, warn),
+        concurrency: toInt(env, 'LLM_CONCURRENCY', 1, 1, 8, warn),
         maxQueue: toInt(env, 'LLM_MAX_QUEUE', 8, 0, 1000, warn),
         queueTimeoutMs: toInt(env, 'QUEUE_TIMEOUT_MS', 240_000, 1_000, 2_147_483_647, warn),
         rateLimitWindowMs: toInt(env, 'RATE_LIMIT_WINDOW_MS', 600_000, 1_000, 2_147_483_647, warn),
