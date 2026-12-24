@@ -630,8 +630,8 @@ import data from '../../../public/advanced-resources/competitions.json';
           // smart
           const so = STATUS_ORDER[a._status.key] - STATUS_ORDER[b._status.key];
           if (so !== 0) return so;
-          const ad = a._status.days == null ? 1e9 : a._status.days;
-          const bd = b._status.days == null ? 1e9 : b._status.days;
+          const ad = a._status.days ?? a._status.dueDays ?? 1e9;
+          const bd = b._status.days ?? b._status.dueDays ?? 1e9;
           if (ad !== bd) return ad - bd;
           return a._idx - b._idx;
         });

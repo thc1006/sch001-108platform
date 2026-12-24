@@ -1295,3 +1295,13 @@ test('依報名截止日排序：尚未開放但已公布截止日的照日期�
     assert.deepEqual(cards.sort(compareByDeadline).map((c) => c.name), ['尚未開放、一月', '三月', '沒日期', '尚未開放、沒截止日', '已截止']);
 });
 
+test('預設排序：尚未開放的照截止日排，不照檔案順序', () => {
+    const src = readFileSync(new URL('../src/pages/advanced-resources/competitions.astro', import.meta.url), 'utf8');
+    const order = src.match(/const STATUS_ORDER = \{[^}]*\};/);
+    const sort = src.match(/list\.sort\(\(a, b\) => \{[\s\S]*?\n        \}\);/);
+    assert.ok(order && sort, '在 competitions.astro 抽不到排序——若已改寫請同步更新本測試');
+    const run = new Function('list', `const mode = 'smart'; ${order[0]} ${sort[0]} return list;`);
+    const card = (name, dueDays, i) => ({ name, title: name, _idx: i, _status: { key: 'upcoming', days: null, dueDays } });
+    const sorted = run([card('三月十五', 81, 0), card('沒截止日', null, 1), card('三月十', 76, 2)]);
+    assert.deepEqual(sorted.map((c) => c.name), ['三月十', '三月十五', '沒截止日']);
+});
