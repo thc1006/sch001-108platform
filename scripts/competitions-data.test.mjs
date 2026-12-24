@@ -784,6 +784,11 @@ test('data：Sony 青年組的截止時刻落在台北午夜，1/5 當天卡片�
 
 // 2026-10-23 重查時，這幾筆的官網已經公布下一屆時程，日期照官網填，官網寫明時刻的也一併填上。
 test('data：重查時官網已公布下一屆時程的競賽，日期照官網填', () => {
+    // TOL 初賽 2026 屆 2 月、2027 屆 1 月截止，沒有固定月份。
+    const iol = find('國際語言學奧林匹亞');
+    assert.equal(iol.deadline, '2027-01-08');
+    assert.equal(iol.cycle, undefined, '兩屆截止月份不同，不得推一個年度週期');
+
     // 官網獎項頁逐字（2026-12-24）：「Deadline for submission: March 31, 2027, 11:59 PST (UTC-7)」。
     // 舊資料的「每年 5 月 1 日截止」只存在於已下線的 archive.thewha.org 與第三方轉述。
     const wha = find('世界歷史學家論文獎');
