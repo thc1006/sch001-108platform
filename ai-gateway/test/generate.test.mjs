@@ -1109,14 +1109,12 @@ test('接續輪的探測遇到 429：照 Retry-After 退避後重新探測，不
     assert.deepEqual(progress.filter((p) => p.phase === 'retrying').map((p) => p.delayMs), [0]);
 });
 
-test('第一輪的探測遇到 429：跟第一輪的其他錯誤一樣直接丟出（使用者重按即可），不退避', async () => {
-    const busy = new UpstreamError('busy', 'HTTP 429', { status: 429, retryable: true, retryAfter: 1 });
-    const { impl, calls } = scripted([{ error: busy }]);
-    await assert.rejects(
-        generate(config(), { messages: [{ role: 'user', content: '題'.repeat(22_000) }] }, { streamChatImpl: impl }),
-        (err) => err === busy,
-    );
-    assert.deepEqual(calls.map((c) => c.maxTokens), [1]);
+test('第一輪的探測遇到 429：照 Retry-After 等一下再探測', async () => {
+    const busy = new UpstreamError('busy', 'HTTP 429', { status: 429, retryable: true, retryAfter: 0 });
+    const { result, calls } = await run([{ error: busy }, probeStep(20_000), { content: ['好'], finish: 'stop' }],
+        { request: { messages: [{ role: 'user', content: '題'.repeat(22_000) }] } });
+    assert.equal(result.content, '好');
+    assert.deepEqual(calls.map((c) => c.maxTokens), [1, 1, 8192]);
 });
 
 test('探測時發生的程式錯誤原樣丟出，不被當成「量不到大小」', async () => {
@@ -1239,11 +1237,61 @@ test('重試等多久：有 Retry-After 就照它（含 0 秒），沒有就指�
     assert.ok(first >= 500 && first <= 1000, String(first));
 });
 
-test('第一輪的錯誤不重試（使用者重按就好）', async () => {
-    const busy = new UpstreamError('busy', 'HTTP 429', { retryable: true });
-    const { impl, calls } = scripted([{ error: busy }, { content: ['不該被呼叫'] }]);
-    await assert.rejects(generate(config(), { messages: baseMessages }, { streamChatImpl: impl }), (err) => err === busy);
+test('第一輪遇到忙線以外的錯誤不重試（使用者重按就好）', async () => {
+    const flaky = new UpstreamError('unavailable', 'HTTP 502', { status: 502, retryable: true });
+    const { impl, calls } = scripted([{ error: flaky }, { content: ['不該被呼叫'] }]);
+    await assert.rejects(generate(config(), { messages: baseMessages }, { streamChatImpl: impl }), (err) => err === flaky);
     assert.equal(calls.length, 1);
+});
+
+// qwen3.8-flash-next 每個人同時只收 1 個請求：同一個帳號的其他服務正在用時，第一輪就會收到 429
+const busyNow = (retryAfter = 0) => new UpstreamError('busy', 'HTTP 429', { status: 429, retryable: true, retryAfter });
+
+test('第一輪遇到 429：等上游指定的時間再送', async () => {
+    const { result, calls, progress } = await run([{ error: busyNow() }, { content: ['好'], finish: 'stop' }]);
+    assert.equal(result.content, '好');
+    assert.equal(calls.length, 2);
+    assert.deepEqual(progress.filter((p) => p.phase === 'retrying').map((p) => p.delayMs), [0]);
+});
+
+test('上游一直忙：只發一次 retrying，次數用完丟出最後一次的 429', async () => {
+    const last = busyNow();
+    const { impl, calls } = scripted([{ error: busyNow() }, { error: busyNow() }, { error: last }]);
+    const progress = [];
+    await assert.rejects(
+        generate(config({ busyRetries: 2 }), { messages: baseMessages }, { streamChatImpl: impl, onProgress: (p) => progress.push(p) }),
+        (err) => err === last,
+    );
+    assert.equal(calls.length, 3);
+    // 每多一次 retrying，畫面換一次字、螢幕閱讀器就多唸兩句
+    assert.equal(progress.filter((p) => p.phase === 'retrying').length, 1);
+});
+
+test('忙線最多等 120 秒：下一次等下去會超過就放棄', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+    const last = busyNow(50);
+    const { impl, calls } = scripted([{ error: busyNow(50) }, { error: busyNow(50) }, { error: last }]);
+    let settled;
+    generate(config({ taskTimeoutMs: 900_000 }), { messages: baseMessages }, { streamChatImpl: impl })
+        .then((value) => { settled = value; }, (err) => { settled = err; });
+    for (let i = 1; i <= 2; i++) {
+        await until(() => calls.length === i);
+        t.mock.timers.tick(50_000);
+    }
+    await until(() => settled !== undefined);
+    assert.equal(calls.length, 3);
+    assert.equal(settled, last);
+});
+
+test('忙線的重試不佔接續輪其他錯誤的重試次數', async () => {
+    const flaky = () => new UpstreamError('unavailable', 'HTTP 502', { status: 502, retryable: true });
+    const { result, calls } = await run([
+        { content: ['一'], finish: 'length' },
+        { error: busyNow() }, { error: busyNow() }, { error: busyNow() }, { error: flaky() }, { error: flaky() },
+        { content: ['二'], finish: 'stop' },
+    ]);
+    assert.equal(result.content, '一二');
+    assert.equal(calls.length, 7);
 });
 
 test('接續輪遇到不可重試的錯誤：原樣丟出，附上已寫好的部分與輪數', async () => {

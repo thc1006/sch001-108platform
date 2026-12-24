@@ -2762,7 +2762,8 @@ test('上游回 200 卻不是串流（維護頁面、帶著 429 的錯誤 JSON�
         { contentType: 'application/json', rawChunks: [JSON.stringify({ error: { message: 'Rate limit', type: 'rate_limit', code: '429' } })] },
         { contentType: 'text/html', rawChunks: ['<html>維護中</html>'] },
     ];
-    const gw = await startRealGateway(steps, {}, { rateLimitMax: 1 });
+    // 忙線重送關掉：這裡看的是 429 怎麼分類、要不要計次
+    const gw = await startRealGateway(steps, { busyRetries: 0 }, { rateLimitMax: 1 });
     try {
         const results = [];
         for (let i = 0; i < steps.length; i++) {
@@ -2778,6 +2779,20 @@ test('上游回 200 卻不是串流（維護頁面、帶著 429 的錯誤 JSON�
         const fields = logFields(gw.lines.filter((l) => / UPSTREAM-ERR /.test(l))[1]);
         assert.equal(fields.status, '429');
         assert.equal(fields.upstreamType, 'rate_limit');
+    } finally {
+        await gw.stop();
+    }
+});
+
+test('第一輪上游回 429：閘道等一下重送，學生照常拿到回答', async () => {
+    const busy = { status: 429, body: { error: { message: '每人同時最多 1 個請求', type: 'rate_limit_error', code: '429' } } };
+    const gw = await startRealGateway([busy, busy, { content: ['回答'] }]);
+    try {
+        const events = await readEvents(await post(gw.base, 'demo-md', { question: '怎麼做專題？' }));
+        assert.equal(events.at(-1).event, 'done');
+        assert.equal(events.at(-1).data.result, '回答');
+        assert.equal(events.filter((e) => e.event === 'progress' && e.data.phase === 'retrying').length, 1);
+        assert.equal(gw.upstream.requests.length, 3);
     } finally {
         await gw.stop();
     }

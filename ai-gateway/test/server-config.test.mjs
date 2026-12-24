@@ -22,7 +22,7 @@ test('loadServerConfig：預設值', () => {
         allowedOrigins: ['https://thc1006.github.io'],
         clientIpHeader: '',
         trustedProxies: [],
-        concurrency: 4,
+        concurrency: 1,
         maxQueue: 8,
         queueTimeoutMs: 240_000,
         rateLimitWindowMs: 600_000,
@@ -153,7 +153,7 @@ test('數值設定超出範圍：退回預設並警告', () => {
     const { config, warnings } = load({ RATE_LIMIT_MAX: '5000', CLIENT_MAX_INFLIGHT: '0', LLM_CONCURRENCY: '9', PORT: '70000' });
     assert.equal(config.rateLimitMax, 100);
     assert.equal(config.clientMaxInflight, 6);
-    assert.equal(config.concurrency, 4);
+    assert.equal(config.concurrency, 1);
     assert.equal(config.port, 8787);
     assert.equal(warnings.length, 4);
 });

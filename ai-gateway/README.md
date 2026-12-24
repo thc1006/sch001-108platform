@@ -31,10 +31,12 @@
   `QUEUE_TIMEOUT_MS` 與任務時限加起來更長（不夠長時啟動會記 `CONFIG`）。
 - `HEARTBEAT_MS` 與 `platform-ai.js` 的 `IDLE_TIMEOUT_MS`：前端 60 秒沒收到任何位元組就當成斷線，
   所以心跳最慢 30 秒一次。
-- `LLM_CONCURRENCY`：WinLab 的 key 同時只收 8 個請求，ahp-match 用同一把 key。兩邊合計不能超過 8，
-  預設各 4 個，已經用滿。
-- `LLM_MODEL`：換模型時，`LLM_CONTEXT_TOKENS` 照新模型改，`src/upstream.mjs` 的
-  `MAX_CHARS_PER_TOKEN` 依新的詞表重新量過。
+- `LLM_CONCURRENCY`：WinLab 的 `qwen3.8-flash-next` 每個人同時只收 1 個請求（同一人的所有 key
+  合計），所以預設 1。同一個帳號的其他服務也在用這個模型時，閘道照 429 的 `Retry-After` 等，
+  累計超過 120 秒才回忙線。
+- `LLM_MODEL`：換模型時，`LLM_CONTEXT_TOKENS`、`LLM_CONCURRENCY` 照 `GET /v1/models/<模型>` 的
+  `winlab.context_tokens` 與 `winlab.concurrency` 改，`src/upstream.mjs` 的 `MAX_CHARS_PER_TOKEN`
+  依新的詞表重新量過。
 
 ## 部署
 
@@ -82,11 +84,11 @@ manifest 要先 commit。腳本不 commit，也不還原 `app.yaml`；結束後�
 用 `sudo k3s crictl images` 與 `buildah images` 找出來手動刪。
 
 舊 pod 收到刪除之後，會把進行中的任務做完才結束，最多 920 秒。這段期間再換版，舊 pod、目前的
-pod 和新 pod 合計最多 12 個並行，不算 ahp-match 就已經超過 key 的 8 個上限。所以腳本遇到還在
-收尾的 pod 會列出來並停下，等它們從 `get pods` 消失再執行。`rollout restart`、`rollout undo` 與
+pod 和新 pod 合計最多 3 個並行，超過 WinLab 每人 1 個的上限。所以腳本遇到還在收尾的 pod 會列出來
+並停下，等它們從 `get pods` 消失再執行。`rollout restart`、`rollout undo` 與
 `set env` 不經過這個檢查，執行前先跑 `ai-gateway/deploy/k3s/terminating-pods.sh`。等不了的時候在兩支腳本
-前面加 `ALLOW_ROLLOUT_OVERLAP=1`，照樣列出但不停下。代價是 WinLab 可能回 429：第一輪遇到的學生
-看到忙線，接續輪退避重試。
+前面加 `ALLOW_ROLLOUT_OVERLAP=1`，照樣列出但不停下。代價是 WinLab 可能回 429：任務等一下重送，
+累計超過 120 秒的學生看到忙線。
 
 要看換版造成的 429，在舊 pod 收尾時把它的 log 存下來，pod 刪除之後就讀不到了：
 
@@ -98,7 +100,7 @@ sudo k3s kubectl -n sch001-ai logs -f <舊 pod 的名稱> > old-pod.log
 condition 的 `lastTransitionTime`（`get pod -o yaml` 的 `status.conditions`），至少比舊 pod 的
 `SHUTDOWN` 早 15 秒：新 pod 就緒滿 10 秒（`minReadySeconds`）舊 pod 才收到刪除，再過 5 秒的
 preStop 才記 `SHUTDOWN`。這段時間兩個 pod 的 `UPSTREAM-ERR` 裡 `status=429` 的，要和平時分開看。
-接續輪的 429 退避重試成功時不記 `UPSTREAM-ERR`，只算進 `TASK` 的 `retries`。新 pod 的 log 用
+重送成功的 429 不記 `UPSTREAM-ERR`，只算進 `TASK` 的 `retries`。新 pod 的 log 用
 `--since-time` 取，它只精確到秒，取出來再依每行開頭的 UTC 時間篩一次。
 
 ### 換 key
