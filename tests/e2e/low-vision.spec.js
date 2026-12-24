@@ -484,6 +484,7 @@ test('只放大文字到 200% 時，360 寬的競賽篩選控制項超出面板�
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     // 字在載入後才放大，觸發一次 resize 讓面板重算要不要釘住，和一開始就用大字型一樣。
     await page.setViewportSize({ width: 360, height: 739 });
+    await expect(page.locator('[data-autohide-filters]')).toHaveAttribute('data-unpinned', '');
     const found = await page.locator('[data-autohide-filters] :is(select, input, button)').evaluateAll((els) => els
         .filter((el) => el.checkVisibility())
         .map((el) => {
@@ -493,7 +494,8 @@ test('只放大文字到 200% 時，360 寬的競賽篩選控制項超出面板�
             const panel = el.closest('[data-autohide-filters]').getBoundingClientRect();
             return { name: el.id || el.textContent.trim(), over: r.right - panel.right, clickable: el.contains(hit) };
         }));
-    expect(found.filter((c) => c.over > 40).length, '前置：要有控制項超出面板 2rem 以上').toBeGreaterThan(0);
+    // 200% 文字下 2rem 是 64px，加上取樣點往內的 4px。
+    expect(found.filter((c) => c.over > 68).length, '前置：要有控制項超出面板 2rem 以上').toBeGreaterThan(0);
     expect(found.filter((c) => !c.clickable)).toEqual([]);
 });
 
