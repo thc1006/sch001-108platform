@@ -183,11 +183,15 @@
         for (var j = 0; j < columns.length; j++) bottom = Math.max(bottom, coversColumn(columns[j], target));
         if (!bottom) return unpad();
         var root = document.documentElement;
-        root.style.scrollPaddingTop = bottom / (root.currentCSSZoom || 1) + 16 + 'px';
+        var padding = bottom / (root.currentCSSZoom || 1) + 16 + 'px';
+        root.style.scrollPaddingTop = padding;
+        // header 和面板裡的元素要抵掉一樣多（global.css），虛擬游標回到那裡才不會捲。
+        root.style.setProperty('--sticky-pad', padding);
     }
 
     function unpad() {
         document.documentElement.style.scrollPaddingTop = '';
+        document.documentElement.style.removeProperty('--sticky-pad');
     }
 
     /**

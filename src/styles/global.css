@@ -18,10 +18,21 @@ body > header *,
 [data-autohide-filters]:not([data-unpinned]) * {
   scroll-margin-top: -5rem;
 }
-/* 報讀軟體跳到地標時捲的是面板本身。它釘在 64px，只抵掉多出的 1rem；抵掉整個 5rem 的話，
+/* 報讀軟體跳到地標時捲的是面板本身。它釘在 4rem，只抵掉超過的部分；整段抵掉的話，
    錨點連到面板時會捲過頭。 */
 [data-autohide-filters]:not([data-unpinned]) {
   scroll-margin-top: -1rem;
+}
+/* 焦點在面板後面時 scroll-padding 加大成 --sticky-pad。Chromium、WebKit 要用一樣大的負值抵掉；
+   Gecko 捲 sticky 裡的元素本來就不受影響，負值太大反而往下捲。 */
+@supports not (-moz-appearance: none) {
+  body > header *,
+  [data-autohide-filters]:not([data-unpinned]) * {
+    scroll-margin-top: calc(-1 * var(--sticky-pad, 5rem));
+  }
+  [data-autohide-filters]:not([data-unpinned]) {
+    scroll-margin-top: calc(4rem - var(--sticky-pad, 5rem));
+  }
 }
 [data-autohide-filters][data-unpinned] {
   position: static;
