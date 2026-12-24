@@ -1044,8 +1044,11 @@ export function createGateway({
                 onProgress,
                 onContent: task.output.type === 'markdown' ? (text) => sendDelta(traditional(clean(text))) : undefined,
                 onResponse: (status) => {
-                    // 429 是還沒收下：不算上游有回應，之後卡住仍要算進斷路器
-                    if (status === 429) return;
+                    // 429 是還沒收下：卡住的次數不清，之後卡住仍要算進斷路器
+                    if (status === 429) {
+                        breaker.refused();
+                        return;
+                    }
                     firsts.byte ??= Date.now();
                     breaker.success();
                 },

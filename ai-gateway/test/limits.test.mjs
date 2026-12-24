@@ -414,6 +414,30 @@ test('Breaker：試的那個又卡住就再斷開 30 秒；試的那個沒有結
     assert.equal(changes.length, 2);
 });
 
+test('Breaker：試的那個收到 429 就恢復讓別人排，卡住的次數不清', () => {
+    const { breaker, clock, changes } = breakerAt();
+    breaker.finish(null, true);
+    breaker.finish(null, true);
+    clock.t += 30_000;
+    const trial = breaker.enter();
+    assert.ok(breaker.wait() > 0, '試的那個還沒有結果');
+    breaker.refused();
+    assert.equal(breaker.wait(), 0);
+    assert.equal(changes.at(-1).state, 'closed');
+    // 之後那個任務卡住：再卡一次就斷開
+    breaker.finish(trial, true);
+    assert.ok(breaker.wait() > 0);
+});
+
+test('Breaker：沒斷開時收到 429 不改變計數', () => {
+    const { breaker, changes } = breakerAt();
+    breaker.finish(null, true);
+    breaker.refused();
+    assert.deepEqual(changes, []);
+    breaker.finish(null, true);
+    assert.ok(breaker.wait() > 0);
+});
+
 test('Breaker：恢復之後又斷開、換別的任務去試時，上一個去試的任務結束不會放掉新的那一個', () => {
     const { breaker, clock } = breakerAt();
     breaker.finish(null, true);

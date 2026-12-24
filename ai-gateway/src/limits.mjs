@@ -211,6 +211,17 @@ export class Breaker {
     }
 
     /**
+     * 收到 429：上游有回應，只是還沒收下。斷開後去試的任務收到它就恢復，其他任務排得進來；
+     * 卡住的次數不清
+     */
+    refused() {
+        if (this.openUntil === null) return;
+        this.openUntil = null;
+        this.trial = null;
+        this.onChange({ state: 'closed' });
+    }
+
+    /**
      * 任務結束。trial 是 enter() 的回傳值：恢復之後又斷開時，去試的已經換成別的任務，舊的結束不影響它。
      * hung：連回應標頭都沒等到就逾時
      */
