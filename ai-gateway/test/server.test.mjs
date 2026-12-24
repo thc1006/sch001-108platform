@@ -2815,7 +2815,7 @@ test('第一輪上游回 429：閘道等一下重送，學生照常拿到回答'
     }
 });
 
-test('忙線重送途中取消：沒用到 GPU，不計次', async () => {
+test('忙線等待中取消：沒用到 GPU，不計次', async () => {
     const busy = { status: 429, headers: { 'retry-after': '30' }, body: { error: { message: 'busy', code: '429' } } };
     const gw = await startRealGateway([busy, { content: ['回答'] }], { taskTimeoutMs: 60_000 }, { rateLimitMax: 1 });
     try {
@@ -2827,6 +2827,21 @@ test('忙線重送途中取消：沒用到 GPU，不計次', async () => {
         await waitFor(() => gw.lines.some((l) => / TASK /.test(l)));
         assert.match(gw.lines.find((l) => / TASK /.test(l)), / outcome=aborted .* upstream429=1/);
         assert.equal((await readEvents(await post(gw.base, 'demo-md', { question: 'q' }))).at(-1).event, 'done');
+    } finally {
+        await gw.stop();
+    }
+});
+
+test('忙線重送送出之後才取消：上游可能正在跑，照樣計次', async () => {
+    const busy = { status: 429, headers: { 'retry-after': '0' }, body: { error: { message: 'busy', code: '429' } } };
+    const gw = await startRealGateway([busy, { hangBeforeHeaders: true }, { content: ['回答'] }], {}, { rateLimitMax: 1 });
+    try {
+        const ctrl = new AbortController();
+        await post(gw.base, 'demo-md', { question: 'q' }, { signal: ctrl.signal });
+        await waitFor(() => gw.upstream.requests.length === 2);
+        ctrl.abort();
+        await waitFor(() => gw.lines.some((l) => / TASK /.test(l)));
+        assert.equal((await post(gw.base, 'demo-md', { question: 'q' })).status, 429);
     } finally {
         await gw.stop();
     }
