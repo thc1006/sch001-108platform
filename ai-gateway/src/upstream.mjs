@@ -476,7 +476,7 @@ const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
  * @param {object} payload  { messages, maxTokens, reasoningEffort, temperature?, responseFormat? }
  * @param {object} [hooks]  signal：呼叫端取消；onReasoning(text)／onContent(text)：逐段回報，
  *                          丟出的例外（或 async 回呼的 reject）會中止這一輪並原樣丟回；
- *                          串流已經收完之後才 reject 的不影響結果。onResponse()：收到回應標頭時呼叫，
+ *                          串流已經收完之後才 reject 的不影響結果。onResponse(status)：收到回應標頭時呼叫，
  *                          不論狀態碼，丟出的例外原樣丟回。fetchImpl：測試用
  * @returns {Promise<{reasoning: string, content: string, finishReason: string,
  *                    usage: object|null, reasoningChunks: number, contentChunks: number}>}
@@ -616,7 +616,7 @@ export async function streamChat(config, payload, { signal, onReasoning, onConte
         armIdle();
         if (onResponse) {
             try {
-                onResponse();
+                onResponse(res.status);
             } catch (err) {
                 res.body?.cancel().catch(() => {});
                 throw err;

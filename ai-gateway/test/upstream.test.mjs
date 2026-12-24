@@ -83,9 +83,9 @@ test('onResponse：收到回應標頭時呼叫一次，在任何思考與正文�
             onContent: () => seen.push('content'),
         });
         assert.deepEqual(seen, ['response', 'thinking', 'content']);
-        let calls = 0;
-        await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse: () => calls++ }), { code: 'busy' });
-        assert.equal(calls, 1);
+        const statuses = [];
+        await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse: (status) => statuses.push(status) }), { code: 'busy' });
+        assert.deepEqual(statuses, [429]);
         const own = new Error('呼叫端的錯誤');
         await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse: () => { throw own; } }), (err) => err === own);
     });

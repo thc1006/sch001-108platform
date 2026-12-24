@@ -641,7 +641,7 @@ function segmentRatio(tokens, text) {
  *                            phase 為 thinking | writing | continuing | retrying；token 數是串流片段數，
  *                            只是給進度條用的近似值
  *                          onContent(text)：逐段送出最終答案的正文（只有文字任務會呼叫）
- *                          onResponse()：每次收到上游的回應標頭（含探測、重試與錯誤的回應）
+ *                          onResponse(status)：每次收到上游的回應標頭（含探測、重試與錯誤的回應）
  *                          onReject({round, reason})：JSON 寫完（stop）卻不收、要整份重寫或結束時；reason 是
  *                            acceptJson 的回傳值
  *                          這幾個 hook 可以是 async；丟出例外或 reject 都會中止任務並原樣丟回。
