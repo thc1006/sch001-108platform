@@ -139,4 +139,4 @@ description: 台大社會、社工、心理系與政大社會、心理系的審�
 - [116 學年度校系分則：政大心理學系（006412）](https://www.cac.edu.tw/apply116/system/ColQry_116ApplyxForStudent_F75reOza/html/116_006412.htm)
 - [心理系面試準備方針分享（2010-04-24）｜PTT SENIORHIGH 板](https://www.ptt.cc/bbs/SENIORHIGH/M.1272038439.A.517.html)
 - [心理系面試技巧，亞洲大學心理學系](https://psy.asia.edu.tw/zh_tw/high_school/highschool/interview)
-- [準備好面試！分享暨南大學社會工作系面試經驗與心得（2025-05-09）｜TUN 大學網](https://university.1111.com.tw/zone/university/discussTopic.asp?cat=University&id=350706)
+- 準備好面試！分享暨南大學社會工作系面試經驗與心得（2025-05-09）｜TUN 大學網（原頁已下架，查無存檔）
