@@ -380,7 +380,9 @@ test('首頁搜尋找得到內文後段的字', async ({ page }) => {
     const input = page.locator('#search-input');
     await expect(input).toBeEnabled({ timeout: 15_000 });
     await input.fill('證照');
-    await expect(page.locator('#search-results-container a[role="option"]').first()).toBeVisible();
+    const results = page.locator('#search-results-container a[role="option"]');
+    await expect(results.first()).toBeVisible();
+    for (const text of await results.allTextContents()) expect(text).toContain('證照');
 });
 
 // 藝廊的真實作品和對照例子（#368）。報讀軟體念的是結果的文字，標題要有作品題目，標籤要有所在分區。

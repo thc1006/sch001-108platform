@@ -527,6 +527,13 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
 
           linkEl.appendChild(titleEl);
           linkEl.appendChild(contentEl);
+          const quoted = quote(item, query);
+          if (quoted) {
+            const quoteEl = document.createElement('p');
+            quoteEl.className = 'mt-1 text-sm text-gray-600';
+            quoteEl.innerHTML = highlight(quoted, query);
+            linkEl.appendChild(quoteEl);
+          }
           if (item.tags.length > 0) {
             linkEl.appendChild(tagsDiv);
           }
@@ -577,6 +584,25 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
           parts.push(uniq.length ? label + '（' + uniq.join('、') + '）' : label);
         });
         return '命中：' + parts.join('・');
+      }
+
+      // 查詢字串只出現在摘要的 100 字之後時，另外列出那一整句。從中間切開會把「未滿 18 歲」
+      // 變成「滿 18 歲」，或漏掉句尾的「已結束」。上一句是問句的話一起取，免得只剩答案。
+      function quote(item, query) {
+        const q = query.toLowerCase();
+        const content = item.content;
+        const at = content.toLowerCase().indexOf(q);
+        const onCard = [item.title, ...item.tags, ...(item.taxonomy || [])].some((v) => v.toLowerCase().includes(q));
+        if (at < 0 || onCard || at + q.length <= 100) return '';
+        const sentenceStart = (i) => {
+          while (i > 0 && !'。！？'.includes(content[i - 1])) i--;
+          return i;
+        };
+        let start = sentenceStart(at);
+        if (content[start - 1] === '？') start = sentenceStart(start - 1);
+        const period = content.slice(at + q.length).search(/[。！？]/);
+        const end = period < 0 ? content.length : at + q.length + period + 1;
+        return (start ? '...' : '') + content.substring(start, end);
       }
 
       function highlight(text, query) {
