@@ -142,7 +142,7 @@ description: 管理學群個人申請第二階段：審查資料的項目與件�
 - [國立陽明交通大學 115 年大學申請入學第二階段指定項目甄試審查資料準備指引（管理科學學系）](https://aa.nycu.edu.tw/userfiles/aach/files/20260109091256255.pdf)
 - [學習歷程撰寫9大地雷，你避開了嗎? 全面掃雷教學 檢查清單（104 職場力，2022-01-13）](https://blog.104.com.tw/learning-process-dont/)
 - [備審資料技巧：從自傳、讀書計畫到獎狀，這樣做讓教授記住你（IOH，林立麗，2016-02-29）](https://ioh.tw/articles/大學備審資料)
-- [面試臺大企管，教授竟然問我這個？！｜臺大學工商管理學系企業管理組（TUN 大學網，2025-02-10）](https://university.1111.com.tw/zone/university/discussTopic.asp?cat=University&id=349296)
+- 面試臺大企管，教授竟然問我這個？！｜臺大學工商管理學系企業管理組（TUN 大學網，2025-02-10；原頁已下架，查無存檔）
 - [團體面試6大情境完全解密（47 雲端輔導室）](https://www.ajesus1412.com/團體面試6大情境完全解密/)
 - [大學面試，就考這六題!（方格子，教育界走跳的沙龍，2023-06-27）](https://vocus.cc/article/649a6c6bfd89780001fb4a5e)
 - [各大學「審查資料準備指引」（申請入學），大學甄選入學委員會](https://www.cac.edu.tw/apply116/guide.php)
