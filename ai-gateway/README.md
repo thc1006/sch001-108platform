@@ -33,7 +33,8 @@
   所以心跳最慢 30 秒一次。
 - `LLM_CONCURRENCY`：WinLab 的 `qwen3.8-flash-next` 每個人同時只收 1 個請求（同一人的所有 key
   合計），所以預設 1。同一個帳號的其他服務也在用這個模型時，閘道照 429 的 `Retry-After` 等
-  （沒給秒數的是用量超過或帳號暫停，等 60 秒），每一輪累計超過 120 秒才回忙線。
+  （沒給秒數的是用量超過或帳號暫停，等 60 秒再試一次；還是沒結果的話，之後 60 秒新任務直接回
+  忙線），每一輪累計超過 120 秒才回忙線。
 - `LLM_IDLE_TIMEOUT_MS`：指定 JSON 格式的請求，引擎整段收完才送，閘道給兩倍時間（上限 300 秒）。
 - `LLM_MODEL`：換模型時，`LLM_CONTEXT_TOKENS`、`LLM_CONCURRENCY` 照 `GET /v1/models/<模型>` 的
   `winlab.context_tokens` 與 `winlab.concurrency` 改，`src/upstream.mjs` 的 `MAX_CHARS_PER_TOKEN`
@@ -152,7 +153,8 @@ curl -sN -H 'Origin: https://thc1006.github.io' -H 'Content-Type: application/js
 最後是 `error` 的話，看 log 的 `UPSTREAM-ERR`。`status=401` 是 key 不對；408、504 是 WinLab 或
 它前面的代理逾時；沒有 `status`、`reason` 寫著「還沒收到任何 token」的，是 WinLab 忙到閘道的
 時限到了都還沒開始回應。`BREAKER state=open` 是連續兩個任務連回應標頭都沒等到就逾時，之後
-30 秒新任務直接回忙線；`state=closed` 是又收到了回應。從主機直接送的請求沒有 `X-Forwarded-For`，
+30 秒新任務直接回忙線；`state=closed` 是又收到了回應。`REJECT` 的 `reason=hold` 是 WinLab 回了
+沒帶 `Retry-After` 的 429 之後那 60 秒。從主機直接送的請求沒有 `X-Forwarded-For`，
 log 會多一筆 `CLIENT-IP-MISSING`，不用理會。
 
 log 一行一筆。任務結束時記 `TASK`（結果、輪數、token 數與各階段的耗時），JSON 任務不合格時記

@@ -355,6 +355,9 @@ function isTimeout(err) {
     return (err instanceof GenerationError || err instanceof UpstreamError) && err.code === 'timeout';
 }
 
+// WinLab 要求沒帶 Retry-After 的 429 至少等這麼久
+const HOLD_OFF_MS = 60_000;
+
 /**
  * 把各層的錯誤翻成給前端的 { code, retryable, retryAfter } 與給 log 的細節。
  * auth、misconfigured 這類是我們這邊的設定問題：對學生一律說「暫時無法使用」，
@@ -376,17 +379,17 @@ function describeError(err, { tokensSeen = true, jitter }) {
     // 上游自己回了 408、504 的，log 照樣記狀態碼與上游的錯誤代號；其他是閘道的時限先到，註明一個 token 都沒收到。
     if (!tokensSeen && isTimeout(err)) {
         const upstream = err.status ? err : { code: 'timeout', message: `${err.message}，還沒收到任何 token` };
-        return { code: 'busy', retryable: true, retryAfter: jitter(30), upstream };
+        return { code: 'busy', retryable: true, retryAfter: jitter(err.holdOff ? 60 : 30), upstream };
     }
     if (err instanceof UpstreamError) {
         // Retry-After: 0 原樣傳下去的話，前端會立刻重打
         if (err.code === 'busy') {
-            if (err.busyExhausted) {
-                // 沒給秒數的要等至少 60 秒
-                const retryAfter = err.retryAfter === undefined ? jitter(60) : Math.max(jitter(30), err.retryAfter);
-                return { code: 'busy', retryable: true, retryAfter, upstream: err };
+            // 沒給秒數的要等至少 60 秒
+            let retryAfter = jitter(60);
+            if (err.retryAfter !== undefined) {
+                retryAfter = err.busyExhausted ? Math.max(jitter(30), err.retryAfter) : Math.max(1, err.retryAfter);
             }
-            return { code: 'busy', retryable: true, retryAfter: err.retryAfter === undefined ? jitter(30) : Math.max(1, err.retryAfter), upstream: err };
+            return { code: 'busy', retryable: true, retryAfter, upstream: err };
         }
         if (err.code === 'timeout') return { code: 'timeout', retryable: true, upstream: err };
         return { code: 'unavailable', retryable: err.retryable, upstream: err };
@@ -475,6 +478,9 @@ export function createGateway({
         now,
     });
     const jitter = (seconds) => Math.ceil(seconds * (1 + random() * BUSY_JITTER));
+    // 上游回了沒帶 Retry-After 的 429、任務沒等出結果時，到這個時刻之前不送新任務
+    let holdUntil = 0;
+    const holdWait = () => Math.max(0, Math.ceil((holdUntil - now()) / 1000));
     // 上游卡住時暫停送出新任務（見 limits.mjs 的 Breaker）。log 只有狀態與次數
     const breaker = new Breaker({ now, onChange: (fields) => log(fields.state === 'open' ? 'warn' : 'info', 'BREAKER', fields) });
     const trustedProxy = createProxyMatcher(cfg.trustedProxies || []);
@@ -846,9 +852,11 @@ export function createGateway({
             throw err;
         }
 
-        // 上游卡住：不收 body、不佔名額也不計次
+        // 上游卡住或要求暫停：不收 body、不佔名額也不計次
         const breakerWait = breaker.wait();
         if (breakerWait) return reject(503, 'busy', MESSAGES.busy, { retryAfter: jitter(breakerWait) }, {}, 'breaker');
+        const held = holdWait();
+        if (held) return reject(503, 'busy', MESSAGES.busy, { retryAfter: jitter(held) }, {}, 'hold');
         // 宣告的 Content-Length 比任務的上限大就直接 413，不必讓位。宣告了的要放得下宣告的大小，沒宣告的
         // 至少要有 1 byte 的空間
         const byteLimit = inputByteLimit(task);
@@ -1001,7 +1009,9 @@ export function createGateway({
             queueMs = Date.now() - queuedAt;
             // 輪到的那一刻剛好開始關機（或用戶端剛好離開）：不必開始了
             abort.signal.throwIfAborted();
-            // 排隊期間斷路器斷開了：不呼叫上游，跟新任務一樣回忙線
+            // 排隊期間斷路器斷開、或上游要求暫停：不呼叫上游，跟新任務一樣回忙線
+            const stillHeld = holdWait();
+            if (stillHeld) throw new LimitError('busy', '上游要求暫停送出請求', stillHeld);
             breakerTrial = breaker.enter();
             if (entry.queued) send('progress', { phase: 'started' });
 
@@ -1119,6 +1129,8 @@ export function createGateway({
             clearTimeout(stallTimer);
             // 寫 done 時才發現用戶端不收的，生成雖然做完了，用戶端也沒拿到結果
             if (abort.signal.reason === CLIENT_STALLED) outcome = 'client_stalled';
+            // 要在歸還名額之前記下，排隊中的下一個任務才看得到
+            if (failedWith?.holdOff) holdUntil = now() + HOLD_OFF_MS;
             release();
             // 沒用到 GPU 的請求不算次數：尖峰時依 Retry-After 重試的整班學生，不該在負載退了之後
             // 反而被自己的重試鎖住。包括上游在第一個 token 之前就回忙線（429）、連不上、逾時，或任何

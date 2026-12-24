@@ -152,7 +152,7 @@ async function startGateway({ server = {}, llm = {}, generate, now, random = () 
  * 用真的 generate、streamChat 與假 WinLab 啟動閘道：請求走過 HTTP 入口、生成引擎、上游串流解析
  * 與 SSE 回應。lines 收下 createLogger 寫出的每一行 log。
  */
-async function startRealGateway(script, llm = {}, server = {}) {
+async function startRealGateway(script, llm = {}, server = {}, options = {}) {
     const upstream = await startFakeUpstream(script);
     const lines = [];
     const gateway = createGateway({
@@ -161,6 +161,7 @@ async function startRealGateway(script, llm = {}, server = {}) {
         tasks: TASKS,
         log: createLogger('debug', (line) => lines.push(line)),
         random: () => 0,
+        ...options,
     });
     await new Promise((resolve) => gateway.server.listen(0, '127.0.0.1', resolve));
     return {
@@ -1019,7 +1020,7 @@ test('各種錯誤對應到的代號、可否重試與建議等待時間', async
     // 最後一欄是丟出錯誤之前上游有沒有送來過思考：逾時要在第一個 token 之後才是 timeout
     const cases = [
         ['demo-json', new UpstreamError('busy', '429', { status: 429, retryable: true, retryAfter: 7 }), 'busy', true, 7],
-        ['demo-json', new UpstreamError('busy', '429', { status: 429, retryable: true }), 'busy', true, 30],
+        ['demo-json', new UpstreamError('busy', '429', { status: 429, retryable: true }), 'busy', true, 60],
         // 上游說 Retry-After: 0 也不能叫前端立刻重打
         ['demo-json', new UpstreamError('busy', '429', { status: 429, retryable: true, retryAfter: 0 }), 'busy', true, 1],
         ['demo-json', new GenerationError('incomplete', '用完輪數'), 'incomplete', false, undefined],
@@ -1065,7 +1066,7 @@ test('各種錯誤對應到的代號、可否重試與建議等待時間', async
 test('閘道自己決定的忙線秒數加上 0～30% 的隨機時間（無條件進位）；Retry-After 標頭與 JSON 的值相同，上游給的秒數照原樣', async () => {
     const hang = hangingGenerate();
     const errors = [hungError(), new UpstreamError('busy', '429', { status: 429, retryable: true }), new UpstreamError('busy', '429', { status: 429, retryable: true, retryAfter: 7 })];
-    for (const [random, expected] of [[0.999, 39], [0.5, 35], [0, 30]]) {
+    for (const [random, expected, unhinted] of [[0.999, 39, 78], [0.5, 35, 69], [0, 30, 60]]) {
         const gw = await startGateway({
             random: () => random,
             server: { concurrency: 1, maxQueue: 0 },
@@ -1091,7 +1092,7 @@ test('閘道自己決定的忙線秒數加上 0～30% 的隨機時間（無條�
         try {
             const seen = [];
             for (let i = 0; i < errors.length; i++) seen.push((await readEvents(await post(gw2.base, 'demo-json', { topic: 'x' }))).at(-1).data.retryAfter);
-            assert.deepEqual(seen, [expected, expected, 7], String(random));
+            assert.deepEqual(seen, [expected, unhinted, 7], String(random));
         } finally {
             await gw2.stop();
         }
@@ -2777,7 +2778,7 @@ test('斷路器：WinLab 收了連線卻不回標頭時，前兩個任務等滿�
 test('上游回 200 卻不是串流（維護頁面、帶著 429 的錯誤 JSON）：可以重試、不計次', async () => {
     const steps = [
         { contentType: 'text/html', rawChunks: ['<html>維護中</html>'] },
-        { contentType: 'application/json', rawChunks: [JSON.stringify({ error: { message: 'Rate limit', type: 'rate_limit', code: '429' } })] },
+        { contentType: 'application/json', headers: { 'retry-after': '30' }, rawChunks: [JSON.stringify({ error: { message: 'Rate limit', type: 'rate_limit', code: '429' } })] },
         { contentType: 'text/html', rawChunks: ['<html>維護中</html>'] },
     ];
     // 忙線重送關掉：這裡看的是 429 怎麼分類、要不要計次
@@ -2803,7 +2804,7 @@ test('上游回 200 卻不是串流（維護頁面、帶著 429 的錯誤 JSON�
 });
 
 test('第一輪上游回 429：閘道等一下重送，學生照常拿到回答', async () => {
-    const busy = { status: 429, body: { error: { message: '每人同時最多 1 個請求', type: 'rate_limit_error', code: '429' } } };
+    const busy = { status: 429, headers: { 'retry-after': '0' }, body: { error: { message: '每人同時最多 1 個請求', type: 'rate_limit_error', code: '429' } } };
     const gw = await startRealGateway([busy, busy, { content: ['回答'] }]);
     try {
         const events = await readEvents(await post(gw.base, 'demo-md', { question: '怎麼做專題？' }));
@@ -2935,12 +2936,53 @@ test('JSON 格式不符之後重送被 429 擋下：前一次上游已經生成�
 test('卡住、串流裡才回 429、又卡住：斷路器照樣斷開', async () => {
     const event = `data: ${JSON.stringify({ error: { message: 'busy', code: '429' } })}\n\n`;
     const hang = { hangBeforeHeaders: true };
-    const gw = await startRealGateway([hang, { rawChunks: [event] }, hang], { idleTimeoutMs: 100, busyRetries: 0, continuationRetries: 0 });
+    const clock = { t: 0 };
+    const llm = { idleTimeoutMs: 100, busyRetries: 0, continuationRetries: 0 };
+    const gw = await startRealGateway([hang, { rawChunks: [event] }, hang], llm, {}, { now: () => clock.t });
     try {
-        for (let i = 0; i < 3; i++) await (await post(gw.base, 'demo-md', { question: 'q' })).text();
+        for (let i = 0; i < 3; i++) {
+            // 串流裡的 429 沒有秒數可讀：閘道會暫停 60 秒
+            clock.t = i * 60_000;
+            await (await post(gw.base, 'demo-md', { question: 'q' })).text();
+        }
         assert.equal(gw.upstream.requests.length, 3);
         assert.equal((await post(gw.base, 'demo-md', { question: 'q' })).status, 503);
     } finally {
+        await gw.stop();
+    }
+});
+
+test('沒給秒數的忙線之後 60 秒：排隊中和新來的任務都回忙線，不呼叫模型', async () => {
+    const clock = { t: 0 };
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    const gw = await startGateway({
+        now: () => clock.t,
+        server: { concurrency: 1, maxQueue: 2 },
+        generate: async (request, hooks, n) => {
+            if (n > 1) return OK_RESULT;
+            await held;
+            throw Object.assign(new UpstreamError('busy', '429', { status: 429, retryable: true }), { holdOff: true });
+        },
+    });
+    try {
+        const first = await post(gw.base, 'demo-json', { topic: 'x' });
+        await waitFor(() => gw.calls.length === 1);
+        const queued = await post(gw.base, 'demo-json', { topic: 'x' });
+        release();
+        await first.text();
+        assert.equal((await readEvents(queued)).at(-1).data.code, 'busy');
+        clock.t = 59_000;
+        const early = await post(gw.base, 'demo-json', { topic: 'x' });
+        assert.equal(early.status, 503);
+        await early.text();
+        assert.equal(gw.calls.length, 1);
+        clock.t = 60_000;
+        const late = await post(gw.base, 'demo-json', { topic: 'x' });
+        assert.equal(late.status, 200);
+        await late.text();
+    } finally {
+        release();
         await gw.stop();
     }
 });

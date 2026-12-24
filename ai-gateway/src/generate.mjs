@@ -75,7 +75,7 @@
  *
  * 接續輪遇到可重試的上游錯誤（429 忙線、連線中斷、閒置逾時，探測時遇到的也一樣），在總時限內
  * 退避重試；有 Retry-After 就照它等，沒有就指數退避再乘上 0.5～1 的隨機倍數（同時失敗的任務才不會
- * 同時重送），等不完總時限就提早放棄。忙線照 Retry-After 等（最短 5 秒），沒給秒數的等 60 秒，
+ * 同時重送），等不完總時限就提早放棄。忙線照 Retry-After 等（最短 5 秒），沒給秒數的等 60 秒、只再試一次，
  * 每一輪各有次數與時間上限。接續輪失敗會把前面幾分鐘的成果全部丟掉。第一輪只有 429
  * 重送（名額可能正被同一個帳號的其他服務佔著），其他錯誤讓使用者自己重按。
  *
@@ -1023,6 +1023,7 @@ export async function generate(config, request, hooks = {}) {
             let attempt = 0;          // 這一輪的重送次數（退避時間照它算）
             let busyAttempt = 0;      // 其中因忙線的
             let busyWaitedMs = 0;
+            let unhintedRetried = false; // 沒給秒數的忙線在一輪裡只再試一次
             let contextRetries = 0;
             let rewriteSent = false;  // 這一輪的 JSON 重寫已經送出過（stats.rewrites 每輪只算一次）
             const caps = { carry: Infinity, maxTokens: Infinity, measured: null };
@@ -1272,9 +1273,11 @@ export async function generate(config, request, hooks = {}) {
                             nudge = false;
                         }
                     }
-                    // 忙線照上游給的秒數等（有下限），沒給秒數的固定等很久；其他錯誤沒給秒數時指數退避
+                    // 忙線照上游給的秒數等（有下限），沒給秒數的固定等很久；其他錯誤沒給秒數時指數退避。
+                    // 沒給秒數的忙線沒等出結果就結束時，在錯誤上記 holdOff，閘道一段時間不送新任務
+                    const unhinted = busy && err.retryAfter === undefined;
                     let delayMs;
-                    if (busy && err.retryAfter === undefined) delayMs = config.busyNoHintWaitMs ?? BUSY_NO_HINT_WAIT_MS;
+                    if (unhinted) delayMs = config.busyNoHintWaitMs ?? BUSY_NO_HINT_WAIT_MS;
                     else if (busy) delayMs = Math.max(err.retryAfter * 1000, config.busyMinWaitMs ?? BUSY_MIN_WAIT_MS);
                     else if (err.retryAfter !== undefined) delayMs = err.retryAfter * 1000;
                     else delayMs = Math.round(Math.min(config.retryMaxMs ?? RETRY_MAX_MS, (config.retryBaseMs ?? RETRY_BASE_MS) * 2 ** (attempt - busyAttempt)) * (0.5 + random() / 2));
@@ -1284,20 +1287,25 @@ export async function generate(config, request, hooks = {}) {
                             rounds: round, retryAfter: err.retryAfter, cause: err,
                         });
                     }
-                    if (busy && (busyAttempt >= (config.busyRetries ?? BUSY_RETRIES) || busyWaitedMs + delayMs > BUSY_WAIT_MS)) {
+                    if (busy && ((unhinted && unhintedRetried) || busyAttempt >= (config.busyRetries ?? BUSY_RETRIES)
+                        || busyWaitedMs + delayMs > BUSY_WAIT_MS)) {
                         // 等過還是忙：閘道改給自己的忙線秒數，不叫學生照上游那幾秒馬上再試
                         if (busyAttempt > 0) err.busyExhausted = true;
+                        if (unhinted) err.holdOff = true;
                         throw attach(err, round);
                     }
                     // 等不完總時限就不必等了
                     if (Date.now() + delayMs >= deadlineAt) {
                         const upstreamWait = err.retryAfter !== undefined ? { retryAfter: err.retryAfter, cause: err } : busy ? { cause: err } : {};
-                        throw fail('timeout', `重試要等 ${delayMs}ms，超過總時限 ${config.taskTimeoutMs}ms`, { rounds: round, ...upstreamWait });
+                        const late = fail('timeout', `重試要等 ${delayMs}ms，超過總時限 ${config.taskTimeoutMs}ms`, { rounds: round, ...upstreamWait });
+                        if (unhinted) late.holdOff = true;
+                        throw late;
                     }
                     attempt++;
                     if (busy) {
                         busyAttempt++;
                         busyWaitedMs += delayMs;
+                        unhintedRetried ||= unhinted;
                     }
                     if (!busy || !retryShown || delayMs >= REPEAT_NOTICE_MS) {
                         retryShown = true;
@@ -1309,7 +1317,10 @@ export async function generate(config, request, hooks = {}) {
                     } catch {
                         const stopped = abortError(round);
                         // 忙線等待中被取消或關機：上游還沒收下這個任務
-                        if (busy && stopped.code === 'aborted') stopped.abortedWhileBusy = true;
+                        if (busy && stopped?.code === 'aborted') {
+                            stopped.abortedWhileBusy = true;
+                            if (unhinted) stopped.holdOff = true;
+                        }
                         throw stopped;
                     }
                     stats.retries++;
