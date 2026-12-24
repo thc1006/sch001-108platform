@@ -225,13 +225,6 @@ test('data：查到確切時刻的競賽必須保留時區位移', () => {
 });
 
 test('data：官網未公布截止日的競賽不得被補上一個猜出來的日期', () => {
-    // 官網獎項頁逐字（2026-12-24）：「Deadline for submission: March 31, 2027, 11:59 PST (UTC-7)」。
-    // 舊資料的「每年 5 月 1 日截止」只存在於已下線的 archive.thewha.org 與第三方轉述。
-    const wha = find('世界歷史學家論文獎');
-    assert.equal(wha.deadline, '2027-03-31');
-    assert.equal(wha.cycle, undefined, '官網已不再公布固定的 5/1 截止日');
-    assert.equal(wha.registrationNote, undefined);
-
     // 「總統教育獎辦理要點」只訂獎金與名額，未訂推薦截止日；各年度期程也不一致
     //（2026 屆 2025-11-27 至 2025-12-30、2025 屆至 2 月 3 日止）。
     const pea = find('總統教育獎');
@@ -736,17 +729,6 @@ test('data：官網明講「尚未公布」的競賽不得被補上猜測日期'
     assert.equal(ari.deadline, '');
     assert.ok(ari.registrationNote?.includes('未公布'));
 
-    // 官網時程寫報名到 2027-03-11 23:59 UTC。season-status API 的 student 在 2026-12-24 是
-    // open，Get Involved 頁寫「Student registration is open」。
-    const techno = find('Technovation');
-    assert.equal(techno.deadline, '2027-03-11');
-    assert.equal(techno.deadlineAt, '2027-03-11T23:59:00Z');
-    assert.equal(techno.registrationNote, undefined);
-    // 舊平台 my.technovationchallenge.org 已改成轉介頁，描述不能再寫舊平台的狀態
-    assert.ok(textOf(techno).includes('報名平台已搬到 my.technovation.org'));
-    assert.ok(!textOf(techno).includes('仍沿用 Technovation Girls'));
-    assert.ok(!textOf(techno).includes('Registration is currently closed'));
-
     // Purple Comet 規則頁：報名期間「begins February 1 and continues through the end of the competition」，
     // 官網沒寫時區，不填 opensAt 與 deadline，報名期間寫在 registrationNote。2027 屆競賽視窗 04-06 至 04-15。
     const purple = find('Purple Comet');
@@ -802,6 +784,24 @@ test('data：Sony 青年組的截止時刻落在台北午夜，1/5 當天卡片�
 
 // 2026-10-23 重查時，這幾筆的官網已經公布下一屆時程，日期照官網填，官網寫明時刻的也一併填上。
 test('data：重查時官網已公布下一屆時程的競賽，日期照官網填', () => {
+    // 官網獎項頁逐字（2026-12-24）：「Deadline for submission: March 31, 2027, 11:59 PST (UTC-7)」。
+    // 舊資料的「每年 5 月 1 日截止」只存在於已下線的 archive.thewha.org 與第三方轉述。
+    const wha = find('世界歷史學家論文獎');
+    assert.equal(wha.deadline, '2027-03-31');
+    assert.equal(wha.cycle, undefined, '官網已不再公布固定的 5/1 截止日');
+    assert.equal(wha.registrationNote, undefined);
+
+    // 官網時程寫報名到 2027-03-11 23:59 UTC。season-status API 的 student 在 2026-12-24 是
+    // open，Get Involved 頁寫「Student registration is open」。
+    const techno = find('Technovation');
+    assert.equal(techno.deadline, '2027-03-11');
+    assert.equal(techno.deadlineAt, '2027-03-11T23:59:00Z');
+    assert.equal(techno.registrationNote, undefined);
+    // 舊平台 my.technovationchallenge.org 已改成轉介頁，描述不能再寫舊平台的狀態
+    assert.ok(textOf(techno).includes('報名平台已搬到 my.technovation.org'));
+    assert.ok(!textOf(techno).includes('仍沿用 Technovation Girls'));
+    assert.ok(!textOf(techno).includes('Registration is currently closed'));
+
     // 逐字「CONTEST DEADLINE: JUNE 7, 2027, 11:59 PM EDT」；2027 屆起改稱 Blue Planet Awareness Contest
     const bowSeat = find('Bow Seat');
     assert.equal(bowSeat.deadline, '2027-06-07');
