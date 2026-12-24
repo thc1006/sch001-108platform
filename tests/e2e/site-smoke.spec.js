@@ -374,6 +374,15 @@ test.describe('站內搜尋的素養／SDGs 分類（#14 驗收）', () => {
     });
 });
 
+// Fuse 預設只比對欄位開頭附近。「證照」在索引裡只出現在內文後段。
+test('首頁搜尋找得到內文後段的字', async ({ page }) => {
+    await page.goto(P('/'), { waitUntil: 'networkidle' });
+    const input = page.locator('#search-input');
+    await expect(input).toBeEnabled({ timeout: 15_000 });
+    await input.fill('證照');
+    await expect(page.locator('#search-results-container a[role="option"]').first()).toBeVisible();
+});
+
 // 藝廊的真實作品和對照例子（#368）。報讀軟體念的是結果的文字，標題要有作品題目，標籤要有所在分區。
 test.describe('站內搜尋找得到藝廊的作品卡片（#368）', () => {
     async function searchFor(page, query) {
