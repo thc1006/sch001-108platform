@@ -1240,7 +1240,11 @@ export async function generate(config, request, hooks = {}) {
                     if (jsonMode && !dropFormat && err instanceof UpstreamError
                         && (STRUCTURED_FAILURE.test(err.upstreamCode ?? '') || STRUCTURED_FAILURE.test(err.detail ?? ''))) {
                         dropFormat = true;
-                        if (!pending) forceNoThinking = true;
+                        if (!pending) {
+                            forceNoThinking = true;
+                            // 上游已經生成過一次，之後失敗閘道不退次數
+                            stats.generated = true;
+                        }
                         stats.retries++;
                         continue;
                     }

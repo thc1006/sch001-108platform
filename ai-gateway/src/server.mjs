@@ -1127,7 +1127,8 @@ export function createGateway({
                 || (failedWith instanceof GenerationError && failedWith.code === 'busy')
                 // 忙線等待中取消或關機。重送已經送出的不算：上游可能正在跑
                 || failedWith?.abortedWhileBusy === true;
-            if (!generationStarted || (!tokensSeen && (upstreamRefused || isTimeout(failedWith)))) {
+            if (!generationStarted
+                || (!tokensSeen && !failedWith?.stats?.generated && (upstreamRefused || isTimeout(failedWith)))) {
                 ticket.refund();
                 usage.unstart(prefix);
             }

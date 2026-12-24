@@ -1408,6 +1408,21 @@ test('忙線沒給秒數、要等的超過剩下的總時限：timeout 帶著原
     );
 });
 
+test('JSON 格式不符之後重送又失敗：記著上游已經生成過；探測失敗的不記', async () => {
+    const mismatch = () => new UpstreamError('unavailable', '502', { status: 502, retryable: true, upstreamCode: 'structured_output_failed' });
+    const busy = () => new UpstreamError('busy', '429', { status: 429, retryable: true, retryAfter: 0 });
+    const failure = async (rounds, request = {}) => {
+        const { impl } = scripted(rounds);
+        const options = { messages: baseMessages, responseFormat: { type: 'json_object' }, ...request };
+        return generate(config({ busyRetries: 0 }), options, { streamChatImpl: impl }).then(() => null, (err) => err);
+    };
+    assert.equal((await failure([{ error: mismatch() }, { error: busy() }])).stats.generated, true);
+    assert.equal((await failure([{ error: busy() }])).stats.generated, undefined);
+    // 探測只要 1 個 token，沒有生成
+    const long = { messages: [{ role: 'user', content: '題'.repeat(22_000) }] };
+    assert.equal((await failure([{ error: mismatch() }, { error: busy() }], long)).stats.generated, undefined);
+});
+
 test('忙線預設最多重送 24 次', async () => {
     const { impl, calls } = scripted(Array.from({ length: 25 }, () => ({ error: busyNow() })));
     await assert.rejects(generate(config(), { messages: baseMessages }, { streamChatImpl: impl }), { code: 'busy' });

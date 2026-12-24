@@ -2919,6 +2919,19 @@ test('串流開頭的 429 之後卡住算上游卡住；已經收到思考的不
     }
 });
 
+test('JSON 格式不符之後重送被 429 擋下：前一次上游已經生成過，照樣計次', async () => {
+    const mismatch = { status: 502, body: { error: { message: 'x', code: 'structured_output_failed' } } };
+    const busy = { status: 429, headers: { 'retry-after': '0' }, body: { error: { message: 'busy', code: '429' } } };
+    const gw = await startRealGateway([mismatch, busy], { busyRetries: 0 }, { rateLimitMax: 1 });
+    try {
+        assert.equal((await readEvents(await post(gw.base, 'demo-json', { topic: 'x' }))).at(-1).event, 'error');
+        assert.equal(gw.upstream.requests.length, 2);
+        assert.equal((await post(gw.base, 'demo-json', { topic: 'x' })).status, 429);
+    } finally {
+        await gw.stop();
+    }
+});
+
 test('忙線等到總時限的任務不算上游卡住', async () => {
     const busy = new UpstreamError('busy', '429', { status: 429, retryable: true });
     const gw = await startGateway({ generate: async () => { throw new GenerationError('timeout', '重試要等', { cause: busy }); } });
