@@ -82,6 +82,24 @@ test('SlotGate：名額空出來先給進行中任務最少的來源，不是先
     assert.equal(gate.running.size, 0);
 });
 
+test('SlotGate：只有一個名額時，剛結束的來源排到別的來源後面', async () => {
+    const gate = new SlotGate({ concurrency: 1, maxQueue: 5, queueTimeoutMs: 5000 });
+    const a1 = await gate.tryEnter({ key: 'A' }).ready;
+    const order = [];
+    const enter = (key, name) => {
+        const entry = gate.tryEnter({ key });
+        entry.ready.then((release) => { order.push(name); release(); });
+        return entry;
+    };
+    enter('A', 'a2');
+    enter('A', 'a3');
+    assert.equal(enter('B', 'b1').position, 1);
+    a1();
+    for (let i = 0; i < 4; i++) await tick();
+    assert.deepEqual(order, ['b1', 'a2', 'a3']);
+    assert.deepEqual(gate.stats, { inflight: 0, queued: 0 });
+});
+
 test('SlotGate：release 呼叫兩次不會多放一個名額', async () => {
     const gate = new SlotGate({ concurrency: 1, maxQueue: 5, queueTimeoutMs: 5000 });
     const release = await gate.tryEnter().ready;
