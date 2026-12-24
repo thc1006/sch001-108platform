@@ -614,14 +614,19 @@ export async function streamChat(config, payload, { signal, onReasoning, onConte
             throw translate(err);
         }
         armIdle();
-        if (onResponse) {
+        const report = (status) => {
+            if (!onResponse) return;
             try {
-                onResponse(res.status);
+                onResponse(status);
             } catch (err) {
                 res.body?.cancel().catch(() => {});
                 throw err;
             }
-        }
+        };
+        // 沒有串流的 200 可能把錯誤包在內容裡：讀完、知道實際的狀態碼再回報
+        const rawType = res.headers.get('content-type') || '';
+        const streaming = res.ok && rawType.toLowerCase().includes('text/event-stream') && Boolean(res.body);
+        if (!res.ok || streaming) report(res.status);
         headerId = upstreamToken(res.headers.get('x-request-id'), secrets) ?? upstreamToken(res.headers.get('x-litellm-call-id'), secrets);
 
         if (!res.ok) {
@@ -649,10 +654,11 @@ export async function streamChat(config, payload, { signal, onReasoning, onConte
 
         // content-type 是上游給的文字，跟錯誤內容一樣遮罩後放進 detail，不進 message。
         // 遮罩用原文：先轉小寫的話，大小寫有別的 key 就比對不到了
-        const rawType = res.headers.get('content-type') || '';
-        if (!rawType.toLowerCase().includes('text/event-stream') || !res.body) {
+        if (!streaming) {
             armIdle(closingMs);
             const { text, truncated } = await readLimited(res, MAX_ERROR_BODY_BYTES).catch(() => ({ text: '', truncated: false }));
+            const bodyError = parseJsonOrNull(text)?.error;
+            report(Number(bodyError?.code) === 429 ? 429 : res.status);
             throwIfAborted();
             const mediaType = rawType.split(';')[0].trim().toLowerCase();
             const shape = {
