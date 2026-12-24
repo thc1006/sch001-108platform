@@ -1051,6 +1051,8 @@ export function createGateway({
                     refusedLast = status === 429;
                     if (refusedLast) {
                         refusals++;
+                        // 包在 200 裡的：標頭不算數
+                        if (!tokensSeen) firsts.byte = undefined;
                         breaker.refused();
                         return;
                     }

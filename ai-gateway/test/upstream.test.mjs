@@ -115,6 +115,20 @@ test('指定 JSON 格式的請求：閒置逾時是兩倍', async () => {
     });
 });
 
+test('onResponse：串流一開始就是 429 錯誤事件，再回報一次 429；寫到一半的不回報', async () => {
+    const error = `data: ${JSON.stringify({ error: { message: 'busy', code: '429' } })}\n\n`;
+    const word = `data: ${JSON.stringify({ choices: [{ delta: { content: '字' } }] })}\n\n`;
+    await withUpstream([{ rawChunks: [error] }, { rawChunks: [word, error] }], async (up) => {
+        const statuses = [];
+        const onResponse = (status) => statuses.push(status);
+        await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse }), { code: 'busy' });
+        assert.deepEqual(statuses, [200, 429]);
+        statuses.length = 0;
+        await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse }), { code: 'busy' });
+        assert.deepEqual(statuses, [200]);
+    });
+});
+
 test('送出的請求：固定路徑不帶 query、只有白名單欄位、帶 key 與標頭', async () => {
     await withUpstream([{ content: ['ok'] }], async (up) => {
         await streamChat(testConfig(up.origin), basicPayload());
