@@ -1,5 +1,5 @@
 {
-  "_readme": "公民科技專案頁的資料。src/pages/civic-tech-map/index.astro 在建置時讀這個檔案產生頁面，build-search-index.js 用它建搜尋索引，scripts/check-civic-tech.mjs 檢查格式。欄位：id 是頁面上的錨點（小寫英數與連字號），其他頁面有連到 #thaubing、#national-treasure、#cofacts；name 和 title 不同時，搜尋索引把它當別名；title 是頁面、搜尋結果與 AI 閘道 civic-tech-suggestion 任務指令裡的專案名稱，要和 ai-gateway/src/task-catalog.mjs 一字不差，ai-gateway/test/task-catalog.test.mjs 會比對；theme 是專案列表裡的一兩個詞；description 寫專案是什麼；tools 是學生可以用的資料或工具，url 選填；topic 是題目例子；steps 是做法；sourceCheckedAt 是最後一次查證的日期；source 選填，資料不是取自官網時寫出處；recheckAfter 選填，過了這天 check-civic-tech 會提醒重查，理由寫在 recheckNote；subjects、competencies（108 課綱核心素養代碼，見 scripts/taxonomy.json）、sdgs、tags 只給搜尋用，頁面不顯示；status 限 active、maintenance、dormant：active 是專案方還在更新網站、資料或功能，maintenance 是既有的資料或服務還能用、沒有新的進度，dormant 是近期幾無活動、要提醒讀者查證；閘道指令會照它註明狀態。",
+  "_readme": "公民科技專案頁的資料。src/pages/civic-tech-map/index.astro 在建置時讀這個檔案產生頁面，build-search-index.js 用它建搜尋索引，scripts/check-civic-tech.mjs 檢查格式。欄位：id 是頁面上的錨點（小寫英數與連字號），其他頁面有連到 #thaubing、#national-treasure、#cofacts；name 和 title 不同時，搜尋索引把它當別名；urlLabel 選填，url 不是專案官網時寫那一頁是什麼，報讀軟體接在專案名稱後面唸；title 是頁面、搜尋結果與 AI 閘道 civic-tech-suggestion 任務指令裡的專案名稱，要和 ai-gateway/src/task-catalog.mjs 一字不差，ai-gateway/test/task-catalog.test.mjs 會比對；theme 是專案列表裡的一兩個詞；description 寫專案是什麼；tools 是學生可以用的資料或工具，url 選填；topic 是題目例子；steps 是做法；sourceCheckedAt 是最後一次查證的日期；source 選填，資料不是取自官網時寫出處；recheckAfter 選填，過了這天 check-civic-tech 會提醒重查，理由寫在 recheckNote；subjects、competencies（108 課綱核心素養代碼，見 scripts/taxonomy.json）、sdgs、tags 只給搜尋用，頁面不顯示；status 限 active、maintenance、dormant：active 是專案方還在更新網站、資料或功能，maintenance 是既有的資料或服務還能用、沒有新的進度，dormant 是近期幾無活動、要提醒讀者查證；閘道指令會照它註明狀態。",
   "lastUpdated": "2026-12-24",
   "projects": [
     {
@@ -155,6 +155,7 @@
       "theme": "環境感測資料",
       "org": "國家科學及技術委員會主辦的政府計畫",
       "url": "https://scidm.nchc.org.tw/zh_TW/organization/civiliot",
+      "urlLabel": "國網中心資料集",
       "description": "整合空氣品質、水資源、地震、災防的感測資料。計畫已經結束，原平台連不上，公告的資料服務期限 2026 年 12 月 1 日也過了。做空氣品質的題目，可以用環境部公開的測站資料。",
       "tools": [
         { "name": "環境部歷年監測資料", "url": "https://airtw.moenv.gov.tw/CHT/Query/His_Data.aspx", "note": "國家空品測站的逐時資料，按年份和空品區下載壓縮檔，每個測站一個 CSV，有每小時的 PM2.5，可以下載 2025 年整年" },
