@@ -175,6 +175,8 @@ const MAX_RETRY_WAIT_SECONDS = 120;
 // 第一輪也會收到。每一輪最多重送 24 次、累計最多等 120 秒（照 Retry-After 的 5 秒大約就是兩分鐘）
 const BUSY_RETRIES = 24;
 const BUSY_WAIT_MS = 120_000;
+// 忙線重送的最短間隔：上游給 0 秒或沒給秒數時也不連打，次數用完時大約等了 BUSY_WAIT_MS
+const BUSY_MIN_WAIT_MS = BUSY_WAIT_MS / BUSY_RETRIES;
 
 const LANGUAGE_REMINDER = '全程使用台灣繁體中文與台灣用語，不要出現任何簡體字。';
 // 引用前文用的括號：一般文章幾乎不會出現，前文本身含「」時邊界也不會混淆
@@ -1249,9 +1251,12 @@ export async function generate(config, request, hooks = {}) {
                             nudge = false;
                         }
                     }
-                    const delayMs = err.retryAfter !== undefined
+                    // 忙線與其他錯誤各算各的退避
+                    const step = busy ? busyAttempt : attempt - busyAttempt;
+                    let delayMs = err.retryAfter !== undefined
                         ? err.retryAfter * 1000
-                        : Math.round(Math.min(config.retryMaxMs ?? RETRY_MAX_MS, (config.retryBaseMs ?? RETRY_BASE_MS) * 2 ** (attempt - busyAttempt)) * (0.5 + random() / 2));
+                        : Math.round(Math.min(config.retryMaxMs ?? RETRY_MAX_MS, (config.retryBaseMs ?? RETRY_BASE_MS) * 2 ** step) * (0.5 + random() / 2));
+                    if (busy) delayMs = Math.max(delayMs, config.busyMinWaitMs ?? BUSY_MIN_WAIT_MS);
                     // 等的是上游指定的時間（Retry-After）時，錯誤帶著它，閘道照忙線回報、轉告要等多久
                     if (err.retryAfter > MAX_RETRY_WAIT_SECONDS) {
                         throw fail('busy', `上游要求等 ${err.retryAfter} 秒，超過在請求裡等的上限 ${MAX_RETRY_WAIT_SECONDS} 秒`, {
