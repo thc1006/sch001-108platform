@@ -58,7 +58,7 @@ const TASKS = createCatalog([
 // TASK 一行可以有的欄位。多出來的欄位要先確認它不會帶出學生的輸入或模型的輸出，再加進來
 const TASK_LOG_KEYS = [
     'id', 'task', 'client', 'outcome', 'status', 'rounds', 'cont', 'reasoning', 'completion', 'prompt',
-    'queue', 'total', 'stall', 'pending', 'firstByte', 'firstThinking', 'firstDelta', 'retries', 'probes', 'rewrites',
+    'queue', 'total', 'stall', 'pending', 'firstByte', 'firstThinking', 'firstDelta', 'retries', 'probes', 'rewrites', 'upstream429',
 ];
 
 async function startGateway(script, { llm = {}, server = {}, logLevel = 'debug' } = {}) {
@@ -311,6 +311,7 @@ test('次數：接續輪遇到 429 與 503 各重試一次，retries 是 2', asy
         const fields = await taskLog(gw);
         assert.deepEqual(countsOf(fields), ['2', '0', '0']);
         assert.equal(fields.rounds, '2');
+        assert.equal(fields.upstream429, '1');
     } finally {
         await gw.stop();
     }
