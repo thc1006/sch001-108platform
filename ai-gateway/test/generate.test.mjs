@@ -1334,14 +1334,6 @@ test('上一輪一個字都沒吐就續寫、又遇到忙線：仍要再發一�
     assert.equal(progress.filter((p) => p.phase === 'retrying').length, 2);
 });
 
-test('上一輪一個字都沒吐就續寫、又遇到忙線：仍要再發一次 retrying', async () => {
-    const { result, progress } = await run([
-        { error: busyNow() }, { finish: 'length' }, { error: busyNow() }, { content: ['好'], finish: 'stop' },
-    ]);
-    assert.equal(result.content, '好');
-    assert.equal(progress.filter((p) => p.phase === 'retrying').length, 2);
-});
-
 test('429 沒帶 Retry-After：等 60 秒，兩次之後放棄', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
     const busy = () => new UpstreamError('busy', '429', { status: 429, retryable: true });
@@ -1373,6 +1365,8 @@ test('JSON 模式回 structured_output_failed：拿掉 response_format、不思�
         // 串流中的錯誤事件，代號不一定留著
         new UpstreamError('unavailable', '串流途中回報錯誤', { retryable: true, detail: '{"error":{"message":"structured output was incomplete (finish_reason=length); increase the output budget"}}' }),
         new UpstreamError('unavailable', '串流途中回報錯誤', { retryable: true, upstreamCode: 'structured_output_failed' }),
+        new UpstreamError('unavailable', '串流途中回報錯誤', { retryable: true, detail: '{"error":{"message":"model output failed the JSON Schema at /a: x"}}' }),
+        new UpstreamError('unavailable', '串流途中回報錯誤', { retryable: true, detail: '{"error":{"message":"model did not return valid JSON: x"}}' }),
     ];
     for (const error of failures) {
         const { result, calls } = await run([{ error }, { content: ['{"a":"好"}'], finish: 'stop' }], { request });
@@ -1389,13 +1383,29 @@ test('JSON 模式回 structured_output_failed：拿掉 response_format、不思�
     assert.equal(calls.length, 2);
 });
 
-test('忙線等過還是忙：錯誤標上 busyExhausted；一次都沒等的不標', async () => {
-    const failure = async (cfg, errors) => {
-        const { impl } = scripted(errors.map((error) => ({ error })));
-        return generate(config(cfg), { messages: baseMessages }, { streamChatImpl: impl }).then(() => null, (err) => err);
-    };
-    assert.equal((await failure({ busyRetries: 1 }, [busyNow(), busyNow()])).busyExhausted, true);
-    assert.equal((await failure({ busyRetries: 0 }, [busyNow()])).busyExhausted, undefined);
+test('文字任務遇到同樣的錯誤代號不重送', async () => {
+    const error = new UpstreamError('unavailable', '502', { status: 502, retryable: true, upstreamCode: 'structured_output_failed' });
+    const { impl, calls } = scripted([{ error }, { content: ['不該被呼叫'], finish: 'stop' }]);
+    await assert.rejects(generate(config(), { messages: baseMessages }, { streamChatImpl: impl }), (err) => err === error);
+    assert.equal(calls.length, 1);
+});
+
+test('JSON 模式的探測回 structured_output_failed：不帶格式再探一次，思考強度不變', async () => {
+    const error = new UpstreamError('unavailable', '502', { status: 502, retryable: true, upstreamCode: 'structured_output_failed' });
+    const { calls } = await run([{ error }, probeStep(20_000), { content: ['{"a":"好"}'], finish: 'stop' }], {
+        request: { messages: [{ role: 'user', content: '題'.repeat(22_000) }], responseFormat: { type: 'json_object' } },
+    });
+    assert.deepEqual(calls.map((c) => c.maxTokens), [1, 1, 8192]);
+    assert.equal(calls[1].responseFormat, undefined);
+    assert.equal(calls[2].reasoningEffort, 'xhigh');
+});
+
+test('忙線沒給秒數、要等的超過剩下的總時限：timeout 帶著原本的忙線錯誤', async () => {
+    const busy = new UpstreamError('busy', '429', { status: 429, retryable: true });
+    await assert.rejects(
+        run([{ error: busy }], { cfg: { busyNoHintWaitMs: 60_000, taskTimeoutMs: 10_000 } }),
+        (err) => err.code === 'timeout' && err.cause === busy,
+    );
 });
 
 test('忙線預設最多重送 24 次', async () => {

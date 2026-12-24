@@ -2896,6 +2896,29 @@ test('斷開後去試的任務收到 429：還在重送時，其他任務排得�
     }
 });
 
+test('串流開頭的 429 之後卡住算上游卡住；已經收到思考的不算', async () => {
+    for (const [thought, expected] of [[false, 503], [true, 200]]) {
+        const gw = await startGateway({
+            generate: async (request, hooks, n) => {
+                if (n === 1) {
+                    hooks.onResponse(200);
+                    if (thought) hooks.onProgress({ phase: 'thinking', round: 1, thinkingTokens: 1, writingTokens: 0 });
+                    hooks.onResponse(429);
+                }
+                throw hungError();
+            },
+        });
+        try {
+            for (let i = 0; i < 2; i++) await (await post(gw.base, 'demo-json', { topic: 'x' })).text();
+            const res = await post(gw.base, 'demo-json', { topic: 'x' });
+            assert.equal(res.status, expected, String(thought));
+            await res.text();
+        } finally {
+            await gw.stop();
+        }
+    }
+});
+
 test('忙線等到總時限的任務不算上游卡住', async () => {
     const busy = new UpstreamError('busy', '429', { status: 429, retryable: true });
     const gw = await startGateway({ generate: async () => { throw new GenerationError('timeout', '重試要等', { cause: busy }); } });
