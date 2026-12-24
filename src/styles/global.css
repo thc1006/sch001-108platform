@@ -34,8 +34,18 @@ body > header *,
     scroll-margin-top: calc(4rem - var(--sticky-pad, 5rem));
   }
 }
+/* 錨點連到面板時停在原本的位置，面板還沒釘住，不會一到就讓開。 */
+[data-autohide-filters]:not([data-unpinned]):target {
+  scroll-margin-top: 0;
+}
 [data-autohide-filters][data-unpinned] {
   position: static;
+}
+/* 讓開中列印時，面板原位不留白。 */
+@media print {
+  [data-autohide-filters] {
+    clip-path: none !important;
+  }
 }
 
 /* sticky 偏移一律用 top-16（header 高 64px），不可改用 CSS 變數：Tailwind 會把
