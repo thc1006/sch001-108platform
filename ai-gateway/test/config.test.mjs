@@ -88,13 +88,13 @@ test('空字串視同沒設，不警告', () => {
     assert.equal(config.model, 'qwen3.8-flash-next');
 });
 
-test('WinLab 只收 none／low／medium／xhigh；不分大小寫；其他值退回預設並警告', () => {
-    assert.deepEqual(EFFORTS, ['none', 'low', 'medium', 'xhigh']);
-    const { config, warnings } = load({ LLM_REASONING_EFFORT: 'high', LLM_CONTINUATION_EFFORT: 'max' });
+test('WinLab 只收 none／low／medium／high／xhigh；不分大小寫；其他值退回預設並警告', () => {
+    assert.deepEqual(EFFORTS, ['none', 'low', 'medium', 'high', 'xhigh']);
+    const { config, warnings } = load({ LLM_REASONING_EFFORT: 'minimal', LLM_CONTINUATION_EFFORT: 'max' });
     assert.equal(config.reasoningEffort, 'xhigh');
     assert.equal(config.continuationEffort, 'none');
     assert.equal(warnings.length, 2);
-    assert.match(warnings[0], /LLM_REASONING_EFFORT="high"/);
+    assert.match(warnings[0], /LLM_REASONING_EFFORT="minimal"/);
     assert.equal(load({ LLM_REASONING_EFFORT: ' Medium ' }).config.reasoningEffort, 'medium');
 });
 
