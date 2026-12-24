@@ -701,12 +701,12 @@ test('data：賽事日期不得被寫成報名截止（第二輪）', () => {
     assert.equal(amc.eventStartsAt, '2026-11-06');
     assert.equal(amc.eventEndsAt, '2026-11-14');
 
-    // APCS：2027-01-10 檢測場的報名期是「2026年11月23日-12月11日」，「每日9:00至18:00開放報名」。
+    // APCS：2027-03-14 檢測場的報名期是「2026/12/07 ~ 2026/12/25，每日9:00至18:00」。
     const apcs = find('APCS');
-    assert.equal(apcs.deadline, '2026-12-11');
-    assert.equal(apcs.deadlineAt, '2026-12-11T18:00:00+08:00');
-    assert.equal(apcs.opensAt, '2026-11-23T09:00:00+08:00');
-    assert.equal(apcs.eventStartsAt, '2027-01-10', '1/10 是檢測日，不是報名截止日');
+    assert.equal(apcs.deadline, '2026-12-25');
+    assert.equal(apcs.deadlineAt, '2026-12-25T18:00:00+08:00');
+    assert.equal(apcs.opensAt, '2026-12-07T09:00:00+08:00');
+    assert.equal(apcs.eventStartsAt, '2027-03-14', '3/14 是檢測日，不是報名截止日');
 
     // 旺宏科學獎第 25 屆（2026）：報名 5/20 15:00 截止、8/21 繳成果報告書、9/5–9/6 才是決賽。
     const mx = find('旺宏科學獎');
@@ -1111,7 +1111,7 @@ test('data：#195 範圍三的條目設了預定重查日', () => {
         'NASA Space Apps': '2026-11-16', // 2026 屆 11/14–15 舉行
         'IHBB Asia': '2026-11-22', // 台北場報名 11/21 截止
         'Advent of Code': '2026-12-01', // 謎題 12 月 1 日開始
-        APCS: '2026-12-12', // 1/10 檢測報名 12/11 18:00 截止，3/14 檢測報名到 12/25
+        APCS: '2026-12-26', // 3/14 檢測報名 12/25 18:00 截止，之後換 6/13 檢測
         臺灣數學奧林匹亞競賽: '2027-01-04', // 2026 屆報名期 1/12 至 1/20
     };
     for (const [needle, on] of Object.entries(due)) assert.equal(find(needle).recheckOn, on, needle);
@@ -1214,8 +1214,8 @@ test('display：第二輪查證的競賽在卡片上顯示正確的狀態與日�
     assert.deepEqual(card('APCS'), {
         status: '尚未開放',
         field: '報名期間',
-        label: '預計 2026-11-23 起、2026-12-11 18:00 截止',
-        event: '2027-01-10',
+        label: '預計 2026-12-07 起、2026-12-25 18:00 截止',
+        event: '2027-03-14',
     });
     assert.deepEqual(card('加拿大計算機競賽'), {
         status: '報名中 · 剩 168 天',
