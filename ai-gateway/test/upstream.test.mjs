@@ -109,7 +109,7 @@ test('指定 JSON 格式的請求：閒置逾時是兩倍', async () => {
     const slow = { content: ['{}'], chunkDelayMs: 600 };
     await withUpstream([slow, slow], async (up) => {
         const cfg = testConfig(up.origin, { idleTimeoutMs: 400 });
-        await assert.rejects(streamChat(cfg, basicPayload()), { code: 'timeout' });
+        await assert.rejects(streamChat(cfg, basicPayload()), { code: 'timeout', message: /400ms/ });
         const result = await streamChat(cfg, { ...basicPayload(), responseFormat: { type: 'json_object' } });
         assert.equal(result.content, '{}');
     });
