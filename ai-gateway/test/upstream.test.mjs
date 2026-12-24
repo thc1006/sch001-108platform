@@ -91,6 +91,20 @@ test('onResponse：收到回應標頭時呼叫一次，在任何思考與正文�
     });
 });
 
+test('onResponse：包在 200 裡的 429 回報 429，其他沒有串流的回應照原本的狀態碼', async () => {
+    const json = (body) => ({ contentType: 'application/json', rawChunks: [JSON.stringify(body)] });
+    await withUpstream([
+        json({ error: { message: 'busy', code: '429' } }),
+        json({ error: { message: 'down', code: '503' } }),
+    ], async (up) => {
+        const statuses = [];
+        const onResponse = (status) => statuses.push(status);
+        await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse }), { code: 'busy' });
+        await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse }), { code: 'unavailable' });
+        assert.deepEqual(statuses, [429, 200]);
+    });
+});
+
 test('送出的請求：固定路徑不帶 query、只有白名單欄位、帶 key 與標頭', async () => {
     await withUpstream([{ content: ['ok'] }], async (up) => {
         await streamChat(testConfig(up.origin), basicPayload());
