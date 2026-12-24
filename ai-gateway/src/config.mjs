@@ -15,7 +15,7 @@
  *   LLM_API_KEY_FILE        從檔案讀 key，有設就優先（k3s 把 Secret 掛成檔案）
  *   LLM_API_KEY             直接給 key（只建議本機開發用）
  *   LLM_MODEL               模型（預設 qwen3.8-flash-next）
- *   LLM_REASONING_EFFORT    思考強度，WinLab 只收 none／low／medium／xhigh（預設 xhigh；不分大小寫）
+ *   LLM_REASONING_EFFORT    思考強度，none／low／medium／high／xhigh（預設 xhigh；不分大小寫）
  *   LLM_CONTINUATION_EFFORT 接續輪的思考強度（預設 none，理由見 generate.mjs）
  *   LLM_MAX_TOKENS          每一輪的 max_tokens 上限，含思考（預設 8192，上限 16384）
  *   LLM_CONTEXT_TOKENS      模型的 context 長度（預設 32768，qwen3.8-flash-next 的值）
@@ -33,9 +33,9 @@ import { readFileSync } from 'node:fs';
 
 import { parseCidr, formatCidr, blockRangeProblem } from './limits.mjs';
 
-// WinLab 只收這四種思考強度。high、max 會被 400 拒絕（2026-10-21 實測），
-// 所以不能照 OpenAI 的文件猜。由弱到強排列。
-export const EFFORTS = ['none', 'low', 'medium', 'xhigh'];
+// GET /v1/models/qwen3.8-flash-next 列出的思考強度（2026-12-24），由弱到強。high 會照 xhigh 處理；
+// 不在清單裡的值（例如 max）不送，所以不能照 OpenAI 的文件猜
+export const EFFORTS = ['none', 'low', 'medium', 'high', 'xhigh'];
 
 // 每一輪的 max_tokens（含思考）。2026-10-31 實測 WinLab 收 8193 與 16384，max_tokens 12000 的請求
 // 寫了 8888 tokens。預設 8192：輪數、任務時限與關機寬限期照它算。上限 16384：一個任務最多收
