@@ -115,7 +115,36 @@ function report(dy, label) {
     expect.soft(Math.abs(dy), label).toBeLessThanOrEqual(1);
 }
 
+/** focusBehind 讓面板露出，再把焦點移到面板後面、畫面上看得到的連結或按鈕。 */
+async function focusBehind(page, control) {
+    await page.locator(PANEL).locator(control).evaluate((el) => el.focus());
+    await settleFilters(page);
+    await page.locator(PANEL).evaluate((panel) => {
+        const bottom = panel.getBoundingClientRect().bottom;
+        const next = [...document.querySelectorAll('main a[href], main button')].find((el) => {
+            const r = el.getBoundingClientRect();
+            return !panel.contains(el) && panel.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
+                && r.height > 0 && r.top > bottom + 40 && r.bottom < window.innerHeight;
+        });
+        next.focus();
+    });
+    await settleFilters(page);
+    expect(await panelShown(page), '前置：面板要露出').toBe(true);
+    expect(await page.evaluate(() => parseFloat(document.documentElement.style.scrollPaddingTop)), '前置：scroll-padding 要加大').toBeGreaterThan(80);
+}
+
 for (const [name, { url, control, cursor }] of Object.entries(PAGES)) {
+    for (const [how, move] of Object.entries(CURSOR)) {
+        test(`${name}：面板露出、焦點在後面時 ${how} 回到面板裡`, async ({ page, browserName }) => {
+            test.skip(how.startsWith('DOM.') && browserName !== 'chromium', 'CDP 只有 Chromium 有');
+            for (const selector of cursor) {
+                await conceal(page, url, 'reduce');
+                await focusBehind(page, control);
+                report(await jump(page, () => move(page, selector)), `${browserName} ${name} 焦點在後面 ${how} ${selector}`);
+            }
+        });
+    }
+
     for (const motion of ['no-preference', 'reduce']) {
         // 減少動態時面板不做轉場，沒有「正在露出來」的狀態。
         for (const revealing of motion === 'reduce' ? [false] : [false, true]) {
