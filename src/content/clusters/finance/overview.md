@@ -71,6 +71,6 @@ ColleGo! 的財務金融學類介紹寫：「面對電子商務、金融科技�
 - [台灣大學「學術單位」](https://www.ntu.edu.tw/academics/academics.html)
 - [台灣大學財務金融學系學士班入學手冊（113 學年後入學生適用）](https://management.ntu.edu.tw/cm/paragraph_file/4/148/%E5%AD%B8%E5%A3%AB%E7%8F%AD%E5%85%A5%E5%AD%B8%E6%89%8B%E5%86%8A-113%E5%AD%B8%E5%B9%B4%E5%BE%8C%E5%85%A5%E5%AD%B8%E7%94%9F%E9%81%A9%E7%94%A8.pdf)
 - [政治大學商學院](https://commerce.nccu.edu.tw/)
-- [政治大學社會科學學院「系所」](https://css.nccu.edu.tw/%e7%b3%bb%e6%89%80%e5%ad%b8%e7%a8%8b/%e7%b3%bb%e6%89%80/)
+- [政治大學社會科學學院「系所及學位學程」](https://css.nccu.edu.tw/PageDoc/Detail?fid=16234&id=44223)
 - [風傳媒「財管財金財政，傻傻分不清楚！商學院科系百百種，到底是在學什麼？」（2016-02-18）](https://www.storm.mg/lifestyle/82370)
 - [政治大學金融學系碩士班 115 學年度入學專業必修科目一覽表（政治大學教務處）](https://aca.nccu.edu.tw/download/must/115/master/352m.pdf)
