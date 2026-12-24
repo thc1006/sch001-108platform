@@ -290,11 +290,12 @@ test.describe('站內搜尋的素養／SDGs 分類（#14 驗收）', () => {
             const count = await results.count();
             expect(count).toBeGreaterThan(0);
 
-            const chipSets = await results.evaluateAll((els) =>
-                els.map((el) => [...el.querySelectorAll('span')].map((s) => s.textContent.trim())),
+            const cards = await results.evaluateAll((els) =>
+                els.map((el) => ({ chips: [...el.querySelectorAll('span')].map((s) => s.textContent.trim()), text: el.textContent })),
             );
-            for (const chips of chipSets) {
-                expect(chips, `搜尋「${query}」有一筆結果沒有標「${label}」：${chips.join(' / ')}`).toContain(label);
+            // 沒標這個素養、內文寫到查詢字串的也會列出來，例如英檢的「CEFR A2」。
+            for (const { chips, text } of cards) {
+                expect(chips.includes(label) || text.includes(query), `搜尋「${query}」有一筆不相干：${text.slice(0, 80)}`).toBe(true);
             }
 
             const hrefs = await results.evaluateAll((els) => els.map((el) => el.getAttribute('href')));
@@ -383,6 +384,33 @@ test('首頁搜尋找得到內文後段的字', async ({ page }) => {
     const results = page.locator('#search-results-container a[role="option"]');
     await expect(results.first()).toBeVisible();
     for (const text of await results.allTextContents()) expect(text).toContain('證照');
+});
+
+// 「教育部」的相近結果（只含「教育」）超過 20 筆。前 3 筆之後要輪到含完整字串的。
+test('首頁搜尋不讓相近結果把含完整查詢字串的擠掉', async ({ page }) => {
+    await page.goto(P('/'), { waitUntil: 'networkidle' });
+    const input = page.locator('#search-input');
+    await expect(input).toBeEnabled({ timeout: 15_000 });
+    await input.fill('教育部');
+    const results = page.locator('#search-results-container a[role="option"]');
+    await expect(results.nth(3)).toBeVisible();
+    for (const text of (await results.allTextContents()).slice(3)) expect(text).toContain('教育部');
+});
+
+// 分區頁沒有「檔案」兩字，只算相近結果；它原本排第一，要留在第一。內文後段提到這個詞的訪談卡片
+// 全連到同一頁，只先排 3 筆。
+test('首頁搜尋「學習歷程檔案」第一筆是學習歷程分區頁', async ({ page }) => {
+    const index = await (await page.request.get(P('/search-index.json'))).json();
+    const section = index.find((x) => x.url === 'learning-portfolio/index.html');
+    expect(`${section.title} ${section.content}`, '分區頁含完整字串的話，這條測不到相近結果').not.toContain('學習歷程檔案');
+    await page.goto(P('/'), { waitUntil: 'networkidle' });
+    const input = page.locator('#search-input');
+    await expect(input).toBeEnabled({ timeout: 15_000 });
+    await input.fill('學習歷程檔案');
+    const first = page.locator('#search-results-container a[role="option"]').first();
+    await expect(first).toHaveAttribute('href', 'learning-portfolio/index.html');
+    const interviews = page.locator('#search-results-container a[href*="senior-interviews"]');
+    expect(await interviews.count()).toBeLessThanOrEqual(3);
 });
 
 // 藝廊的真實作品和對照例子（#368）。報讀軟體念的是結果的文字，標題要有作品題目，標籤要有所在分區。
