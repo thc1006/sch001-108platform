@@ -665,16 +665,16 @@ export async function streamChat(config, payload, { signal, onReasoning, onConte
             const parsed = parseJsonOrNull(text);
             const error = parsed?.error && typeof parsed.error === 'object' ? parsed.error : parsed;
             const isError = Boolean(error && typeof error === 'object' && (error !== parsed || parsed.object === 'error'));
-            report(isError && Number(error.code) === 429 ? 429 : res.status);
+            const words = isError ? [error.type, error.code, error.message].filter((v) => typeof v === 'string').join(' ') : '';
+            let status = error && typeof error === 'object' ? Number(error.code) : Number.NaN;
+            if (!(status >= 400 && status <= 599) && CONTEXT_ERROR.test(words)) status = 400;
+            report(status === 429 ? 429 : res.status);
             throwIfAborted();
             const mediaType = rawType.split(';')[0].trim().toLowerCase();
             const shape = {
                 mediaType: MEDIA_TYPE.test(mediaType) && redact(mediaType, { secrets }) === mediaType ? mediaType : undefined,
                 ...shapeFields(text),
             };
-            const words = isError ? [error.type, error.code, error.message].filter((v) => typeof v === 'string').join(' ') : '';
-            let status = error && typeof error === 'object' ? Number(error.code) : Number.NaN;
-            if (!(status >= 400 && status <= 599) && CONTEXT_ERROR.test(words)) status = 400;
             if (Number.isInteger(status) && status >= 400 && status <= 599) {
                 const { code, retryable } = classifyStatus(status);
                 throw new UpstreamError(code, `LLM 服務回應 HTTP 200，內容是 ${status} 的錯誤`, {
