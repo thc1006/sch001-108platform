@@ -230,6 +230,8 @@ test('extractJson：後面的說明含有 }、字串裡有括號、第一個括�
 
 test('extractJson：傳入 schema 時，外層壞掉也不會撿裡面不符規格的片段當答案（丟出外層的 SyntaxError）', () => {
     assert.throws(() => extractJson('{"title": 我的病史, "items": []}', listSchema), SyntaxError);
+    // 最外層少了結尾時，不能拿裡面的陣列去報「應為 object」
+    assert.throws(() => extractJson('{"title":"t","items":["a"]', listSchema), SyntaxError);
     // 前面的雜訊沒配對起來（只有開頭），後面完整的那一段仍然取得到
     assert.deepEqual(extractJson('a { b {"a":1}'), { a: 1 });
 });
