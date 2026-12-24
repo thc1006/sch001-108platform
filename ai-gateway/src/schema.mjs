@@ -315,9 +315,10 @@ export function extractJson(text, schema, { reviver, check } = {}) {
         if (!match) break;
         const at = match.index;
         const end = matchingEnd(trimmed, at);
-        // 配對不起來（只有開頭）：不是候選。最前面那個少了結尾時，錯誤要算解析失敗，不能算到裡面的片段頭上
+        // 配對不起來（只有開頭）：不是候選。像 JSON 開頭的少了結尾時，錯誤要算解析失敗，不能算到裡面的
+        // 片段頭上；說明文字裡落單的括號不算
         if (end === -1) {
-            firstError ??= parseError;
+            if (/^[{[]\s*["{[]/.test(trimmed.slice(at, at + 64))) firstError ??= parseError;
             continue;
         }
         // 跟整段相同：上面試過了。整段解析不了的話，這個最前面的候選的錯誤就是那個 SyntaxError
