@@ -1270,3 +1270,28 @@ test('display：第二輪查證的競賽在卡片上顯示正確的狀態與日�
         assert.ok(card(needle).label.startsWith(`預計 ${opens} 起`), card(needle).label);
     }
 });
+
+test('依報名截止日排序：尚未開放但已公布截止日的照日期排，沒日期的其次，已截止的最後', () => {
+    const src = readFileSync(new URL('../src/pages/advanced-resources/competitions.astro', import.meta.url), 'utf8');
+    const grab = (name) => {
+        const m = src.match(new RegExp(`function ${name}\\((?:[^)]*)\\) \\{[\\s\\S]*?\\n      \\}`));
+        assert.ok(m, `在 competitions.astro 抽不到 ${name}`);
+        return m[0];
+    };
+    const bundle = ['todayTaipeiUTC', 'taipeiDayUTC', 'nextOccurrenceUTC', 'fmtUTC', 'getStatus', 'compareByDeadline'].map(grab).join('\n');
+    const fixed = Date.parse('2026-12-24T12:00:00+08:00');
+    class FixedDate extends Date {
+        constructor(...a) { super(...(a.length ? a : [fixed])); }
+        static now() { return fixed; }
+    }
+    const { getStatus, compareByDeadline } = new Function('Date', `${bundle}; return { getStatus, compareByDeadline };`)(FixedDate);
+    const cards = [
+        { name: '沒日期', deadline: '' },
+        { name: '已截止', deadline: '2026-12-01' },
+        { name: '三月', deadline: '2027-03-12' },
+        { name: '尚未開放、一月', deadline: '2027-01-11', opensAt: '2027-01-04T00:00:00+08:00' },
+        { name: '尚未開放、沒截止日', deadline: '', opensAt: '2027-01-04T00:00:00+08:00' },
+    ].map((c, i) => ({ name: c.name, _idx: i, _status: getStatus(c) }));
+    assert.deepEqual(cards.sort(compareByDeadline).map((c) => c.name), ['尚未開放、一月', '三月', '沒日期', '尚未開放、沒截止日', '已截止']);
+});
+
