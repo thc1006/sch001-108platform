@@ -1374,6 +1374,28 @@ test('上一輪一個字都沒吐就續寫、又遇到忙線：仍要再發一�
     assert.equal(progress.filter((p) => p.phase === 'retrying').length, 2);
 });
 
+test('429 沒帶 Retry-After：等 60 秒，兩次之後放棄', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+    const busy = () => new UpstreamError('busy', '429', { status: 429, retryable: true });
+    const last = busy();
+    const { impl, calls } = scripted([{ error: busy() }, { error: busy() }, { error: last }]);
+    const delays = [];
+    let settled;
+    generate(config({ busyNoHintWaitMs: undefined, taskTimeoutMs: 900_000 }), { messages: baseMessages }, {
+        streamChatImpl: impl,
+        onProgress: (p) => { if (p.phase === 'retrying') delays.push(p.delayMs); },
+    }).then((value) => { settled = value; }, (err) => { settled = err; });
+    for (let i = 1; i <= 2; i++) {
+        await until(() => calls.length === i);
+        for (let j = 0; j < 20; j++) await new Promise((resolve) => setImmediate(resolve));
+        t.mock.timers.tick(60_000);
+    }
+    await until(() => settled !== undefined);
+    assert.equal(calls.length, 3);
+    assert.equal(settled, last);
+    assert.deepEqual(delays, [60_000]);
+});
+
 test('忙線預設最多重送 24 次', async () => {
     const { impl, calls } = scripted(Array.from({ length: 25 }, () => ({ error: busyNow() })));
     await assert.rejects(generate(config(), { messages: baseMessages }, { streamChatImpl: impl }), { code: 'busy' });

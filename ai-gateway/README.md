@@ -32,8 +32,8 @@
 - `HEARTBEAT_MS` 與 `platform-ai.js` 的 `IDLE_TIMEOUT_MS`：前端 60 秒沒收到任何位元組就當成斷線，
   所以心跳最慢 30 秒一次。
 - `LLM_CONCURRENCY`：WinLab 的 `qwen3.8-flash-next` 每個人同時只收 1 個請求（同一人的所有 key
-  合計），所以預設 1。同一個帳號的其他服務也在用這個模型時，閘道照 429 的 `Retry-After` 等，
-  累計超過 120 秒才回忙線。
+  合計），所以預設 1。同一個帳號的其他服務也在用這個模型時，閘道照 429 的 `Retry-After` 等
+  （沒給秒數的是用量超過或帳號暫停，等 60 秒），每一輪累計超過 120 秒才回忙線。
 - `LLM_MODEL`：換模型時，`LLM_CONTEXT_TOKENS`、`LLM_CONCURRENCY` 照 `GET /v1/models/<模型>` 的
   `winlab.context_tokens` 與 `winlab.concurrency` 改，`src/upstream.mjs` 的 `MAX_CHARS_PER_TOKEN`
   依新的詞表重新量過。
@@ -88,7 +88,7 @@ pod 和新 pod 合計最多 3 個並行，超過 WinLab 每人 1 個的上限。
 並停下，等它們從 `get pods` 消失再執行。`rollout restart`、`rollout undo` 與
 `set env` 不經過這個檢查，執行前先跑 `ai-gateway/deploy/k3s/terminating-pods.sh`。等不了的時候在兩支腳本
 前面加 `ALLOW_ROLLOUT_OVERLAP=1`，照樣列出但不停下。代價是 WinLab 可能回 429：任務等一下重送，
-累計超過 120 秒的學生看到忙線。
+一輪裡累計超過 120 秒的學生看到忙線。
 
 要看換版造成的 429，在舊 pod 收尾時把它的 log 存下來，pod 刪除之後就讀不到了：
 

@@ -145,6 +145,7 @@ export function testConfig(origin, overrides = {}) {
         retryBaseMs: 10,
         retryMaxMs: 50,
         busyMinWaitMs: 0,
+        busyNoHintWaitMs: 0,
         ...overrides,
     };
 }
