@@ -38,6 +38,12 @@ body > header *,
 [data-autohide-filters]:not([data-unpinned]):target {
   scroll-margin-top: 0;
 }
+/* 焦點在面板後面時，帶著錨點的面板仍要抵掉加大的 scroll-padding。 */
+@supports not (-moz-appearance: none) {
+  [data-autohide-filters]:not([data-unpinned]):target {
+    scroll-margin-top: min(0px, calc(4rem - var(--sticky-pad, 4rem)));
+  }
+}
 [data-autohide-filters][data-unpinned] {
   position: static;
 }
