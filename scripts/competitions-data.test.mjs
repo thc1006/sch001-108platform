@@ -18,7 +18,7 @@
  *   - Conrad Challenge 的官網網域已停放（HTTPS 交握失敗、HTTP 導向 /lander），
  *     但看門狗的連結分類會把交握失敗歸為「無法判定」而不是「失效」。
  *   - 世界歷史學家論文獎的「每年 5 月 1 日截止」只存在於已下線的 archive 站；
- *     2026-10-23 官網逐字寫「The deadline for 2027 will be announced by early November.」
+ *     2027 年的截止日以獎項頁為準（2026-12-24 查是 March 31, 2027）。
  *
  * 每一項下面都附了官網逐字原文。要改這裡的值，請先開官網確認並更新引文。
  */
@@ -182,7 +182,7 @@ test('data：本輪查證修掉的失效／停放網址不得被改回去', () =
     // 現行官網由休士頓太空中心營運。
     assert.equal(find('Conrad Challenge').url, 'https://conrad.spacecenter.org/');
 
-    // www.thewha.org 首頁沒有任何論文獎內容；獎項頁才有，且逐字寫著截止日尚未公布。
+    // www.thewha.org 首頁沒有任何論文獎內容；獎項頁才有。
     assert.equal(find('世界歷史學家論文獎').url, 'https://www.thewha.org/prizes-awarded-by-the-wha');
 
     for (const needle of VERIFIED_2026_08_27) {
@@ -225,12 +225,12 @@ test('data：查到確切時刻的競賽必須保留時區位移', () => {
 });
 
 test('data：官網未公布截止日的競賽不得被補上一個猜出來的日期', () => {
-    // 官網獎項頁逐字（2026-10-23 重查）：「Deadline for submissions: The deadline for 2027 will be
-    // announced by early November.」舊資料的「每年 5 月 1 日截止」只存在於已下線的 archive.thewha.org 與第三方轉述。
+    // 官網獎項頁逐字（2026-12-24）：「Deadline for submission: March 31, 2027, 11:59 PST (UTC-7)」。
+    // 舊資料的「每年 5 月 1 日截止」只存在於已下線的 archive.thewha.org 與第三方轉述。
     const wha = find('世界歷史學家論文獎');
-    assert.equal(wha.deadline, '');
+    assert.equal(wha.deadline, '2027-03-31');
     assert.equal(wha.cycle, undefined, '官網已不再公布固定的 5/1 截止日');
-    assert.ok(wha.registrationNote?.includes('11 月'), '應說明截止日何時公布，而不是留一個舊日期');
+    assert.equal(wha.registrationNote, undefined);
 
     // 「總統教育獎辦理要點」只訂獎金與名額，未訂推薦截止日；各年度期程也不一致
     //（2026 屆 2025-11-27 至 2025-12-30、2025 屆至 2 月 3 日止）。
@@ -334,10 +334,9 @@ test('display：查證過的競賽在卡片上顯示正確的狀態與日期欄'
         event: '',
     });
 
-    // 官網未公布下屆截止日：不得出現任何具體日期
+    // 官網公布了 2027 年的截止日
     const wha = card('世界歷史學家論文獎');
-    assert.deepEqual([wha.field, wha.label], ['報名', '2027 年截止日 11 月初公布']);
-    assert.ok(noDate(wha), '不得憑空生出一個截止日期');
+    assert.deepEqual([wha.field, wha.label], ['報名截止', '2027-03-31']);
 
     // 只辦過兩屆、間隔不固定：顯示賽事日期，不推算下一屆
     const ibridge = card('iBridge');
@@ -1106,7 +1105,6 @@ test('data：#195 B 區改寫的描述與 HITCON 的狀態列不得被改回舊�
 // #195 範圍三：要等官網更新或報名期換場的條目，看門狗在這些日期之後的第一份週報通知。
 test('data：#195 範圍三的條目設了預定重查日', () => {
     const due = {
-        世界歷史學家論文獎: '2026-11-16', // 官網 2026-11-05 仍寫「The deadline for 2027 will be announced by early November」
         Technovation: '2026-11-10', // season-status API 的 doors 裡 student 的 open 2026-10-27 仍是 false
         'NASA Space Apps': '2026-11-16', // 2026 屆 11/14–15 舉行
         'IHBB Asia': '2026-11-22', // 台北場報名 11/21 截止

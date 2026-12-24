@@ -1120,15 +1120,12 @@
       "region": "全球線上",
       "eligibility": "公開報名",
       "mode": "線上",
-      "deadline": "",
-      "registrationNote": "2027 年截止日 11 月初公布",
-      "sourceCheckedAt": "2026-11-05",
-      "recheckOn": "2026-11-16",
-      "recheckNote": "官網 2026-11-05 仍寫「The deadline for 2027 will be announced by early November」，11 月中回來查 2027 年的截止日。",
-      "sourceNote": "資格「an international competition open to students enrolled in grades K–12 in public, private, and parochial schools, and those in home-study programs」。截止日「The deadline for 2027 will be announced by early November」。",
+      "deadline": "2027-03-31",
+      "sourceCheckedAt": "2026-12-24",
+      "sourceNote": "獎項頁逐字「open to students enrolled in grades 7–12 in any school or equivalent home-study program」「A $250 monetary award and a one-year membership」「Essays must be 1000-1500 words maximum」「March 31, 2027, 11:59 PST (UTC-7)」。PST 與 UTC-7 不一致（3 月底太平洋時間是 PDT），也沒有 AM／PM，不填 deadlineAt。頁面沒再提得獎者不得重投與 AI 檢測。同頁寫除標題頁外每頁編號、存成 PDF，不符格式取消資格。投稿表單把指導老師姓名與 email 設為必填，上傳欄要求檔名不能看出作者。",
       "url": "https://www.thewha.org/prizes-awarded-by-the-wha",
-      "description": "世界歷史學會（WHA）辦的中學生歷史論文獎，台灣學生可以投，不用是會員。照指定題目寫約 1,000 字，說明題目和自己及世界史的關係。",
-      "details": "公立、私立、教會學校的 K–12 學生和自學生都能參加，得過獎的人不能再參加同一組。\n題目：寫你對下面其中一項的看法，可以是和某個歷史事件有關的家族故事、自己家族的文化背景，或和自己切身相關的議題、某個地區的歷史或知識（Your view of a family story related to a historical event or your personal family cultural background, or an issue of personal relevance or specific regional history/knowledge）。\n論文隔行打字、用 12 號 Times New Roman，紙上不能出現作者姓名；另附一頁寫作者、指導老師與 email、題目、地址電話和學校。決選作品會做 AI 檢測，查到制式答案直接取消資格。\n首獎 500 美元並附一年 WHA 會員資格。\n2027 年截止日還沒公布，主辦方說 11 月初公布。"
+      "description": "世界歷史學會（WHA）辦的中學生歷史論文獎，台灣的 7 至 12 年級生和自學生都能投，不用是會員。照指定題目用英文寫 1,000 至 1,500 字。",
+      "details": "7 到 12 年級的在學生和自學生都能參加。\n2027 年題目：「How has the continued need for human labor complicated the development of labor-saving technologies, and how have these technologies transformed the work people do?」（人力需求一直存在，這件事怎樣讓省力技術的發展變複雜？這些技術又怎樣改變人做的工作？）\n評分要看：至少兩個洲、兩個世紀的史料證據，清楚的論點和具體史例。\n用英文寫，1,000 至 1,500 字，存成 PDF，12 號 Times New Roman、行距 2 倍、四邊留白 2.5 公分，除標題頁外每頁編頁碼，引註用 APA、MLA 或 Chicago 格式，格式不符會被取消資格。論文檔裡不能出現姓名、email 等可辨識身分的資料。在官網連到的線上表單繳交，表單必填指導老師姓名和 email，要先找好老師；PDF 檔名也不要放自己的名字。\n獎金 250 美元並附一年 WHA 會員資格，2027 年 6 月公布。\n官網的截止時間寫「March 31, 2027, 11:59 PST (UTC-7)」，沒寫上午或下午，建議最晚在台灣時間 3 月 31 日交出。"
     },
     {
       "title": "Foyle 年度青年詩人獎",
