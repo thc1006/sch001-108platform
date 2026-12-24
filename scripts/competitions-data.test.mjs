@@ -693,12 +693,12 @@ test('data：賽事日期不得被寫成報名截止（第二輪）', () => {
     assert.equal(amc.eventStartsAt, '2026-11-06');
     assert.equal(amc.eventEndsAt, '2026-11-14');
 
-    // APCS：2027-03-14 檢測場的報名期是「2026/12/07 ~ 2026/12/25，每日9:00至18:00」。
+    // APCS：2027-06-13 檢測場的報名期是「2027年04月12日-04月30日」，每日 9:00 至 18:00。
     const apcs = find('APCS');
-    assert.equal(apcs.deadline, '2026-12-25');
-    assert.equal(apcs.deadlineAt, '2026-12-25T18:00:00+08:00');
-    assert.equal(apcs.opensAt, '2026-12-07T09:00:00+08:00');
-    assert.equal(apcs.eventStartsAt, '2027-03-14', '3/14 是檢測日，不是報名截止日');
+    assert.equal(apcs.deadline, '2027-04-30');
+    assert.equal(apcs.deadlineAt, '2027-04-30T18:00:00+08:00');
+    assert.equal(apcs.opensAt, '2027-04-12T09:00:00+08:00');
+    assert.equal(apcs.eventStartsAt, '2027-06-13', '6/13 是檢測日，不是報名截止日');
 
     // 旺宏科學獎第 25 屆（2026）：報名 5/20 15:00 截止、8/21 繳成果報告書、9/5–9/6 才是決賽。
     const mx = find('旺宏科學獎');
@@ -1113,7 +1113,7 @@ test('data：#195 範圍三的條目設了預定重查日', () => {
         'Advent of Code': '2027-11-05', // 查 2027 年的起訖日與題數
         國際地球科學奧林匹亞: '2026-12-28', // 全國初選簡章還沒公告，1/4 開始報名
         國際語言學奧林匹亞: '2027-01-11', // TOL 初賽 1/8 截止
-        APCS: '2026-12-26', // 3/14 檢測報名 12/25 18:00 截止，之後換 6/13 檢測
+        APCS: '2027-05-01', // 6/13 檢測報名 4/30 18:00 截止，之後換下一場
         臺灣數學奧林匹亞競賽: '2027-01-04', // 2026 屆報名期 1/12 至 1/20
     };
     for (const [needle, on] of Object.entries(due)) assert.equal(find(needle).recheckOn, on, needle);
@@ -1217,8 +1217,8 @@ test('display：第二輪查證的競賽在卡片上顯示正確的狀態與日�
     assert.deepEqual(card('APCS'), {
         status: '尚未開放',
         field: '報名期間',
-        label: '預計 2026-12-07 起、2026-12-25 18:00 截止',
-        event: '2027-03-14',
+        label: '預計 2027-04-12 起、2027-04-30 18:00 截止',
+        event: '2027-06-13',
     });
     assert.deepEqual(card('加拿大計算機競賽'), {
         status: '報名中 · 剩 168 天',
