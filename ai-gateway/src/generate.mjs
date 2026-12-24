@@ -1309,7 +1309,7 @@ export async function generate(config, request, hooks = {}) {
                     } catch {
                         const stopped = abortError(round);
                         // 忙線等待中被取消或關機：上游還沒收下這個任務
-                        if (busy && signal?.aborted && !hookFailed) stopped.abortedWhileBusy = true;
+                        if (busy && stopped.code === 'aborted') stopped.abortedWhileBusy = true;
                         throw stopped;
                     }
                     stats.retries++;
