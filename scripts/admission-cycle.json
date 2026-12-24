@@ -1068,13 +1068,6 @@
       "recheckAfter": "2027-03-31"
     },
     {
-      "file": "src/content/clusters/design/application.md",
-      "text": "普通科應屆畢業生想念科技大學的四技日間部，要用學測報名科技校院四年制申請入學，至多 6 個校系。遠見的整理寫，教育部沒有開放普通科應屆畢業生用統測報名四技二專甄選入學和日間部聯合登記分發，只有部分特殊例外。",
-      "cycle": 116,
-      "reason": "「至多 6 個校系」只引遠見談 115 統測的文章。116 學年度四技申請入學聯合招生簡章 2026-12-03 開放下載，之後改引簡章，可以換掉遠見。",
-      "recheckAfter": "2026-12-03"
-    },
-    {
       "file": "src/content/clusters/life-science/application.md",
       "text": "| 修課紀錄 | A 修課紀錄 | 「著重自然、語文、數學及相關加深加廣選修科目之學習表現」 |",
       "cycle": 116,
@@ -1290,13 +1283,6 @@
       "cycle": 116,
       "reason": "寫的是甄選會準備指引頁「116 學年度資料預計 116 年 3 月更新」，頁面更新後這句就過時，改寫或刪掉。",
       "recheckAfter": "2027-03-31"
-    },
-    {
-      "file": "src/content/clusters/design/application.md",
-      "text": "遠見 賴昀〈115 統測報名查詢！重要日程、考試科目、應考須知全掌握〉",
-      "cycle": 116,
-      "reason": "遠見談 115 統測的文章，標題的「115」檢查看不到。116 學年度統測簡章 2026-11-13 開放下載，之後看正文還需不需要這篇。",
-      "recheckAfter": "2026-11-13"
     },
     {
       "file": "src/content/clusters/medicine/highlights.md",
