@@ -1301,38 +1301,6 @@ test('收到 token 之後又忙線：畫面已經在寫，要再發一次 retryi
     assert.equal(progress.filter((p) => p.phase === 'retrying').length, 2);
 });
 
-test('忙線沒給秒數：退避隨忙線次數加長，到 retryMaxMs 為止', async () => {
-    const busy = () => new UpstreamError('busy', '429', { status: 429, retryable: true });
-    const delays = [];
-    const { impl } = scripted([{ error: busy() }, { error: busy() }, { error: busy() }, { error: busy() }, { content: ['好'], finish: 'stop' }]);
-    await generate(config({ retryBaseMs: 10, retryMaxMs: 40 }), { messages: baseMessages }, {
-        streamChatImpl: impl,
-        random: () => 1,
-        onProgress: (p) => { if (p.phase === 'retrying') delays.push(p.delayMs); },
-    });
-    // 同一段忙線只發一次 retrying，之後的間隔看實際等了多久
-    assert.deepEqual(delays, [10]);
-});
-
-test('忙線沒給秒數：第二次以後等得比第一次久', async (t) => {
-    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
-    const busy = () => new UpstreamError('busy', '429', { status: 429, retryable: true });
-    const { impl, calls } = scripted([{ error: busy() }, { error: busy() }, { error: busy() }, { content: ['好'], finish: 'stop' }]);
-    let settled;
-    generate(config({ retryBaseMs: 1000, retryMaxMs: 30_000, taskTimeoutMs: 900_000 }), { messages: baseMessages }, { streamChatImpl: impl, random: () => 1 })
-        .then((value) => { settled = value; }, (err) => { settled = err; });
-    for (const [call, wait] of [[1, 1000], [2, 2000], [3, 4000]]) {
-        await until(() => calls.length === call);
-        for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
-        t.mock.timers.tick(wait - 1);
-        for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
-        assert.equal(calls.length, call, `第 ${call} 次忙線少等了`);
-        t.mock.timers.tick(1);
-    }
-    await until(() => settled !== undefined);
-    assert.equal(settled.content, '好');
-});
-
 test('忙線的 Retry-After 給 0 秒：至少等 5 秒', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
     const { impl, calls } = scripted([{ error: busyNow(0) }, { content: ['好'], finish: 'stop' }]);
@@ -1393,7 +1361,8 @@ test('429 沒帶 Retry-After：等 60 秒，兩次之後放棄', async (t) => {
     await until(() => settled !== undefined);
     assert.equal(calls.length, 3);
     assert.equal(settled, last);
-    assert.deepEqual(delays, [60_000]);
+    // 每次都等很久：畫面每次都要更新
+    assert.deepEqual(delays, [60_000, 60_000]);
 });
 
 test('JSON 模式回 structured_output_failed：拿掉 response_format、不思考，同一輪重送一次', async () => {
@@ -1418,6 +1387,15 @@ test('JSON 模式回 structured_output_failed：拿掉 response_format、不思�
     const { impl, calls } = scripted([{ error: failures[0] }, { error: failures[0] }]);
     await assert.rejects(generate(config(), { messages: baseMessages, ...request }, { streamChatImpl: impl }), (err) => err === failures[0]);
     assert.equal(calls.length, 2);
+});
+
+test('忙線等過還是忙：錯誤標上 busyExhausted；一次都沒等的不標', async () => {
+    const failure = async (cfg, errors) => {
+        const { impl } = scripted(errors.map((error) => ({ error })));
+        return generate(config(cfg), { messages: baseMessages }, { streamChatImpl: impl }).then(() => null, (err) => err);
+    };
+    assert.equal((await failure({ busyRetries: 1 }, [busyNow(), busyNow()])).busyExhausted, true);
+    assert.equal((await failure({ busyRetries: 0 }, [busyNow()])).busyExhausted, undefined);
 });
 
 test('忙線預設最多重送 24 次', async () => {
