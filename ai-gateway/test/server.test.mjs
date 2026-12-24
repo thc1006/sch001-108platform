@@ -2847,6 +2847,54 @@ test('忙線重送送出之後才取消：上游可能正在跑，照樣計次',
     }
 });
 
+test('卡住、只收到 429、又卡住：429 不清掉卡住次數，斷路器照樣斷開', async () => {
+    const gw = await startGateway({
+        generate: async (request, hooks, n) => {
+            if (n !== 2) throw hungError();
+            hooks.onResponse(429);
+            throw new UpstreamError('busy', '429', { status: 429, retryable: true });
+        },
+    });
+    try {
+        for (let i = 0; i < 3; i++) await (await post(gw.base, 'demo-json', { topic: 'x' })).text();
+        assert.equal((await post(gw.base, 'demo-json', { topic: 'x' })).status, 503);
+    } finally {
+        await gw.stop();
+    }
+});
+
+test('斷開後去試的任務收到 429：還在重送時，其他任務排得進來', async () => {
+    const clock = { t: 0 };
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    const gw = await startGateway({
+        now: () => clock.t,
+        server: { concurrency: 1, maxQueue: 2 },
+        generate: async (request, hooks, n) => {
+            if (n <= 2) throw hungError();
+            if (n === 3) {
+                hooks.onResponse(429);
+                await held;
+            }
+            return OK_RESULT;
+        },
+    });
+    try {
+        for (let i = 0; i < 2; i++) await (await post(gw.base, 'demo-json', { topic: 'x' })).text();
+        clock.t += 30_000;
+        const trial = post(gw.base, 'demo-json', { topic: 'x' });
+        await waitFor(() => gw.calls.length === 3);
+        const next = await post(gw.base, 'demo-json', { topic: 'x' });
+        assert.equal(next.status, 200);
+        release();
+        await next.text();
+        await (await trial).text();
+    } finally {
+        release();
+        await gw.stop();
+    }
+});
+
 test('忙線等到總時限的任務不算上游卡住', async () => {
     const busy = new UpstreamError('busy', '429', { status: 429, retryable: true });
     const gw = await startGateway({ generate: async () => { throw new GenerationError('timeout', '重試要等', { cause: busy }); } });

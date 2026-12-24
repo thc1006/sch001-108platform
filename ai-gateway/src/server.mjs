@@ -952,9 +952,8 @@ export function createGateway({
         let generationStarted = false;
         // 上游送來過思考或正文沒有：第一個 token 之前就失敗的（見 finally 的 upstreamRefused），也要退回次數
         let tokensSeen = false;
-        // 上游回 429 的次數，與最後一次回應是不是 429
+        // 上游回 429 的次數
         let refusals = 0;
-        let refusedLast = false;
         // 斷路器斷開之後去試的任務才有（breaker.enter() 的回傳值）
         let breakerTrial = null;
         // 文字任務：清字元與簡轉繁先留著、還沒送出的字。失敗時也要送出，片段才是已寫的全部
@@ -1048,8 +1047,7 @@ export function createGateway({
                 onContent: task.output.type === 'markdown' ? (text) => sendDelta(traditional(clean(text))) : undefined,
                 onResponse: (status) => {
                     // 429 是還沒收下：卡住的次數不清，之後卡住仍要算進斷路器
-                    refusedLast = status === 429;
-                    if (refusedLast) {
+                    if (status === 429) {
                         refusals++;
                         // 包在 200 裡的：標頭不算數
                         if (!tokensSeen) firsts.byte = undefined;
@@ -1133,8 +1131,6 @@ export function createGateway({
             // 每次都有回應，不算
             const hung = isTimeout(failedWith) && firsts.byte === undefined && failedWith.cause?.code !== 'busy';
             breaker.finish(breakerTrial, hung);
-            // 整個任務只收到 429：上游有回應，連續卡住的次數歸零
-            if (!hung && refusedLast) breaker.success();
             ticket.done();
             if (res.headersSent && !res.writableEnded) res.end();
             // 用戶端不把資料收走（零視窗）時，名額已經歸還，連線與緩衝也不能無限期佔著
