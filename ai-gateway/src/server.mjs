@@ -958,6 +958,8 @@ export function createGateway({
         let tokensSeen = false;
         // 上游回 429 的次數
         let refusals = 0;
+        // 最近一次回應標頭讓斷路器清掉的卡住次數
+        let cleared = 0;
         // 斷路器斷開之後去試的任務才有（breaker.enter() 的回傳值）
         let breakerTrial = null;
         // 文字任務：清字元與簡轉繁先留著、還沒送出的字。失敗時也要送出，片段才是已寫的全部
@@ -1049,17 +1051,17 @@ export function createGateway({
                 signal: abort.signal,
                 onProgress,
                 onContent: task.output.type === 'markdown' ? (text) => sendDelta(traditional(clean(text))) : undefined,
-                onResponse: (status) => {
+                onResponse: (status, late) => {
                     // 429 是還沒收下：卡住的次數不清，之後卡住仍要算進斷路器
                     if (status === 429) {
                         refusals++;
                         // 包在 200 裡的：標頭不算數
                         if (!tokensSeen) firsts.byte = undefined;
-                        breaker.refused();
+                        breaker.refused(late ? cleared : 0);
                         return;
                     }
                     firsts.byte ??= Date.now();
-                    breaker.success();
+                    cleared = breaker.success();
                 },
                 onReject: ({ round, reason }) => log('info', 'JSON-REJECT', { id: requestId, task: task.id, round, ...rejectLogFields(reason) }),
             });

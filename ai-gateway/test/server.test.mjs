@@ -2932,6 +2932,19 @@ test('JSON 格式不符之後重送被 429 擋下：前一次上游已經生成�
     }
 });
 
+test('卡住、串流裡才回 429、又卡住：斷路器照樣斷開', async () => {
+    const event = `data: ${JSON.stringify({ error: { message: 'busy', code: '429' } })}\n\n`;
+    const hang = { hangBeforeHeaders: true };
+    const gw = await startRealGateway([hang, { rawChunks: [event] }, hang], { idleTimeoutMs: 100, busyRetries: 0, continuationRetries: 0 });
+    try {
+        for (let i = 0; i < 3; i++) await (await post(gw.base, 'demo-md', { question: 'q' })).text();
+        assert.equal(gw.upstream.requests.length, 3);
+        assert.equal((await post(gw.base, 'demo-md', { question: 'q' })).status, 503);
+    } finally {
+        await gw.stop();
+    }
+});
+
 test('忙線等到總時限的任務不算上游卡住', async () => {
     const busy = new UpstreamError('busy', '429', { status: 429, retryable: true });
     const gw = await startGateway({ generate: async () => { throw new GenerationError('timeout', '重試要等', { cause: busy }); } });

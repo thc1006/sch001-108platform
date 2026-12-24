@@ -617,10 +617,10 @@ export async function streamChat(config, payload, { signal, onReasoning, onConte
             throw translate(err);
         }
         armIdle();
-        const report = (status) => {
+        const report = (status, late) => {
             if (!onResponse) return;
             try {
-                onResponse(status);
+                onResponse(status, late);
             } catch (err) {
                 res.body?.cancel().catch(() => {});
                 throw err;
@@ -748,7 +748,7 @@ export async function streamChat(config, payload, { signal, onReasoning, onConte
                     const isHttp = Number.isInteger(status) && status >= 400 && status <= 599;
                     const { code, retryable } = isHttp ? classifyStatus(status) : { code: 'unavailable', retryable: true };
                     // 一個字都還沒收到就回 429：上游沒收下這個任務
-                    if (status === 429 && !reasoningChunks && !contentChunks) call(report, 429);
+                    if (status === 429 && !reasoningChunks && !contentChunks) call(() => report(429, true));
                     throw new UpstreamError(code, 'LLM 服務在串流途中回報錯誤', {
                         status: isHttp ? status : undefined,
                         retryable,
