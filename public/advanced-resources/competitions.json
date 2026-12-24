@@ -308,7 +308,7 @@
       "sourceCheckedAt": "2026-12-24",
       "recheckOn": "2026-12-28",
       "recheckNote": "12/24 全國初選簡章還沒公告（官網只有重要日程）。公告後照簡章補 deadlineAt、opensAt 的時刻並確認資格；還沒公告就改成下一個週一。",
-      "sourceNote": "IGEO 原網站 www.igeoscied.org 最晚 2026-09-25 起連不上；2026-12-24 查，主機名稱已指向 Google 的代管服務，但 http 回 404、https 交握失敗。IGEO 臨時網站 https://sites.google.com/view/igeoscied 的 IESO 頁寫「The 2027 IESO will occur from 22-28 August 2027 in Matsue, Japan.」，並列出章程與 Syllabus。臺灣官網重要日程的國際賽寫 8 月 22 日至 31 日，日本主辦委員會大會概要與 IGEO 都是 22 至 28 日，賽事日期照後者。原先登記的 ieso-info.org 網域已被轉作澳洲線上博弈網站（標題「Best Online Pokies in Australia 2026」），與 IESO 完全無關，不要再連過去。",
+      "sourceNote": "IGEO 原網站 www.igeoscied.org 最晚 2026-09-25 起連不上；2026-12-24 查，主機名稱已指向 Google 的代管服務，但 http 回 404、https 交握失敗。IGEO 現行官網是 https://www.igeoscied.net，IESO 頁 https://www.igeoscied.net/igeo-programs/ieso 寫「The 2027 IESO will occur from 22-28 August 2027 in Matsue, Japan.」，並列出章程與 Syllabus。臺灣官網重要日程的國際賽寫 8 月 22 日至 31 日，日本主辦委員會大會概要與 IGEO 都是 22 至 28 日，賽事日期照後者。原先登記的 ieso-info.org 網域已被轉作澳洲線上博弈網站（標題「Best Online Pokies in Australia 2026」），與 IESO 完全無關，不要再連過去。",
       "url": "https://tpmso.k12ea.gov.tw/ieso/",
       "description": "中學生地球科學的國際奧林匹亞，IGEO 主辦。上屆台灣初選限有身分證的高一、高二生，要經就讀學校報名，不能個人報名，校內哪天截止先問地球科學老師。",
       "details": "IGEO 全名 International Geoscience Education Organisation。\n台灣選訓由教育部國教署委託臺師大地球科學系辦理。\n第 20 屆 2027 年 8 月 22 至 28 日在日本島根縣松江市舉行。\n選拔這一屆國手的全國初選 2027 年 1 月 4 日至 11 日報名、3 月 6 日考試，簡章還沒公告。上兩屆都是最後一天下午 5 時截止。由學校推薦報名，現在就可以問地球科學老師校內怎麼選、哪天截止。\n第 19 屆簡章限有中華民國身分證的高中（職）一、二年級在學生，由學校推薦報名，各校有人數上限。當過國際地球科學奧林匹亞國手的不能再報。\n沒有學籍的非學校型態實驗教育學生，依臺師大檢送簡章的公文要經縣市政府報名，資格請先向承辦單位確認。\n上一屆（第 19 屆）的時程：初選報名 2026-01-05 至 01-12，初選 3/7，選訓決賽營 4/8 至 4/19，國家代表隊選拔營 5/5 至 5/17，輔導營 6 至 8 月，國際賽 8 月 20 至 27 日在義大利杜林。",
@@ -1391,7 +1391,7 @@
       "deadline": "",
       "registrationNote": "2027 屆時程尚未公布",
       "sourceCheckedAt": "2026-10-23",
-      "sourceNote": "原 www.sasmo.sg 網域已失守，會經 301／302 轉址到 arcade.now 的聯盟廣告頁，與 SASMO 完全無關，現行官網為 sasmo.simcc.org。SASMO 官網：「SASMO is open to all Kindergarten 2, Pri 1 to 6, Secondary 1 to 4 and JC1/2 students (K2 to grade 12 students)」。台灣夥伴的資格寫「須在台灣的學校就讀」。晉級鏈出自 simcc.tw/sasmo-2026/。",
+      "sourceNote": "原 www.sasmo.sg 網域已失守：之前轉到聯盟廣告頁，2026-12-24 查轉到一個沒有提到主辦單位 SIMCC 的備考文章網站，都不是 SASMO 官方網站，不要再連過去。現行官網為 sasmo.simcc.org。SASMO 官網：「SASMO is open to all Kindergarten 2, Pri 1 to 6, Secondary 1 to 4 and JC1/2 students (K2 to grade 12 students)」。台灣夥伴的資格寫「須在台灣的學校就讀」。晉級鏈出自 simcc.tw/sasmo-2026/。",
       "url": "https://sasmo.simcc.org/",
       "description": "新加坡 SIMCC 辦的收費數學競賽，幼兒園大班到 12 年級可參加。台灣由 Ding Sheng Global 承辦，限在台灣的學校就讀的學生。",
       "details": "SIMCC 全名 Singapore International Mastery Contests Centre。Ding Sheng Global 是 SIMCC 的台灣官方夥伴（simcc.tw）。\n2026 屆台灣報名 3/9 至 3/31，4/18 線上考試，報名費新台幣 800 元。2027 屆還沒公布。\nSASMO 拿到銀牌以上可以參加 IJMO 全球賽，銅牌可以參加 SIMOC。"
