@@ -140,6 +140,27 @@ GPU；讓任務做指令以外的事（prompt injection），或讓它對任意 
   所以不用它。這兩個問題要解析攻擊者送來的選擇器才會觸發；本站只在建置時由 typography
   解析它自己內建的選擇器。typography 改成相依修正版之後，這個 override 不再套用，可以拿掉。
 
+- **`parse5` 與 `css-what` 的 overrides**：
+  2026-12-24 時 `cheerio` 最新的 1.2.0 和它帶入的兩個 `parse5-*` 套件要求 `parse5` 7.x。
+  `css-what` 方面，`cheerio-select` 2.1.0 和 `css-select` 5 要求 6.x，`svgo` 4.1.0 和
+  `css-select` 6 要求 7.x。修正版分別是 `parse5` 8.1.1 與 `css-what` 8.1.0，`package.json` 的
+  overrides 在相依方要求的範圍含有漏洞版本時改用它們。這兩個修正版只提供 ESM，CommonJS 的
+  相依方要用 `require` 載入，Node 20.19、22.12 起預設支援；`astro` 要求的版本更高。相依方
+  改要求修正版之後，這兩條 override 不再套用，可以拿掉。
+
+- **`domutils` 3.2.2 的 6 個 advisory**（GHSA-67qx-9g9r-35qr、GHSA-42h4-gpjh-8xhf、
+  GHSA-f3vc-4w2g-4762、GHSA-5pwf-qwq7-cwxj、GHSA-pvqx-4ghw-x6gp、GHSA-qx47-vpjg-465w）：
+  修正版從 4.1.0 起，3.x 沒有。2026-12-24 時 `cheerio` 1.2.0 和它相依的 `cheerio-select` 2.1.0
+  都要求 3.x。4.x 拿掉了 `isTag`，`cheerio-select` 2.1.0 和它用的 `css-select` 5 都靠它，用
+  overrides 換成 4.x 後，`cheerio` 的查詢會丟例外。本站只在建置和檢查時用 `cheerio` 解析自己
+  產出的 HTML 與版控裡的資料，網站的前端程式沒有引用它。`svgo` 用的是同一份 `domutils`，
+  本站沒有開啟 Astro 的 SVG 最佳化，不會呼叫它。
+
+  `cheerio` 與 `cheerio-select` 的主分支都已改用 `domutils` 4（cheeriojs/cheerio#5650 在請求
+  發版）。`cheerio` 主分支要求的仍是 `cheerio-select` `^2.1.0`，升級後要確認裝到的
+  `cheerio-select` 已改用 `domutils` 4。另外 `astro` → `svgo` 4.1.0 → `css-select` 6 這條路徑
+  也要求 `domutils` 3，警示要等 `svgo` 也改版，或替它加 override，才會消失。
+
 - **缺少安全性 response header**：GitHub Pages 不支援自訂 response header，
   這是平台限制。但 CSP 不受此限——Astro 7 可以把政策寫成
   `<meta http-equiv="content-security-policy">`。所以**站上沒有 CSP 是還沒做，

@@ -75,7 +75,9 @@
     "esbuild": "0.28.2"
   },
   "overrides": {
-    "postcss-selector-parser@<6.1.6": "^6.1.6"
+    "postcss-selector-parser@<6.1.6": "^6.1.6",
+    "css-what@<8.1.0": "^8.1.0",
+    "parse5@<8.1.1": "^8.1.1"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
