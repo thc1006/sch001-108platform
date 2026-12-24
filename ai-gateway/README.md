@@ -100,7 +100,7 @@ sudo k3s kubectl -n sch001-ai logs -f <舊 pod 的名稱> > old-pod.log
 condition 的 `lastTransitionTime`（`get pod -o yaml` 的 `status.conditions`），至少比舊 pod 的
 `SHUTDOWN` 早 15 秒：新 pod 就緒滿 10 秒（`minReadySeconds`）舊 pod 才收到刪除，再過 5 秒的
 preStop 才記 `SHUTDOWN`。這段時間兩個 pod 的 `UPSTREAM-ERR` 裡 `status=429` 的，要和平時分開看。
-重送成功的 429 不記 `UPSTREAM-ERR`，只算進 `TASK` 的 `retries`。新 pod 的 log 用
+重送成功的 429 不記 `UPSTREAM-ERR`，算進 `TASK` 的 `retries`，次數另外記在 `upstream429`。新 pod 的 log 用
 `--since-time` 取，它只精確到秒，取出來再依每行開頭的 UTC 時間篩一次。
 
 ### 換 key

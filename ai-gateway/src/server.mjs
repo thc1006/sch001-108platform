@@ -952,7 +952,8 @@ export function createGateway({
         let generationStarted = false;
         // 上游送來過思考或正文沒有：第一個 token 之前就失敗的（見 finally 的 upstreamRefused），也要退回次數
         let tokensSeen = false;
-        // 最後一次上游回應是不是 429
+        // 上游回 429 的次數，與最後一次回應是不是 429
+        let refusals = 0;
         let refusedLast = false;
         // 斷路器斷開之後去試的任務才有（breaker.enter() 的回傳值）
         let breakerTrial = null;
@@ -1049,6 +1050,7 @@ export function createGateway({
                     // 429 是還沒收下：卡住的次數不清，之後卡住仍要算進斷路器
                     refusedLast = status === 429;
                     if (refusedLast) {
+                        refusals++;
                         breaker.refused();
                         return;
                     }
@@ -1162,6 +1164,7 @@ export function createGateway({
                 retries: stats?.retries,
                 probes: stats?.probes,
                 rewrites: stats?.rewrites,
+                upstream429: refusals || undefined,
                 stall: stalledBy?.reason,
                 pending: stalledBy?.pending,
             });
