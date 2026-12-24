@@ -578,7 +578,7 @@ export async function streamChat(config, payload, { signal, onReasoning, onConte
     const translate = (err) => {
         if (err instanceof UpstreamError) return err;
         if (idle.signal.aborted) {
-            return new UpstreamError('timeout', `上游超過 ${config.idleTimeoutMs}ms 沒有任何進展`, { retryable: true });
+            return new UpstreamError('timeout', `上游超過 ${idleMs}ms 沒有任何進展`, { retryable: true });
         }
         if (signal?.aborted) {
             return new UpstreamError('aborted', '請求被取消', { cause: signal.reason });
