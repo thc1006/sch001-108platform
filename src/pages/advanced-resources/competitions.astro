@@ -484,7 +484,11 @@ import data from '../../../public/advanced-resources/competitions.json';
       // 「下次約 X 截止」，只寫日期聽起來像比賽日期。
       function dialogBadge(s, dField) {
         if (s.note && dField.value !== s.label) return statusText(s);
-        if (s.key === 'cycle') return (s.label === '本屆已截止' ? '' : s.label + '，') + '下次約 ' + s.next + ' 截止';
+        if (s.key === 'cycle') {
+          // 只知道月份的週期，s.next 的日子是推算用的月底，不寫出來。
+          const when = s.closes.split('-')[1] ? s.next + ' ' : s.next.slice(0, 4) + ' 年 ' + cycleWhen(s);
+          return (s.label === '本屆已截止' ? '' : s.label + '，') + '下次約 ' + when + '截止';
+        }
         return badgeText(s);
       }
 
