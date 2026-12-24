@@ -105,6 +105,16 @@ test('onResponse：包在 200 裡的 429 回報 429，其他沒有串流的回�
     });
 });
 
+test('指定 JSON 格式的請求：閒置逾時是兩倍', async () => {
+    const slow = { content: ['{}'], chunkDelayMs: 600 };
+    await withUpstream([slow, slow], async (up) => {
+        const cfg = testConfig(up.origin, { idleTimeoutMs: 400 });
+        await assert.rejects(streamChat(cfg, basicPayload()), { code: 'timeout' });
+        const result = await streamChat(cfg, { ...basicPayload(), responseFormat: { type: 'json_object' } });
+        assert.equal(result.content, '{}');
+    });
+});
+
 test('送出的請求：固定路徑不帶 query、只有白名單欄位、帶 key 與標頭', async () => {
     await withUpstream([{ content: ['ok'] }], async (up) => {
         await streamChat(testConfig(up.origin), basicPayload());

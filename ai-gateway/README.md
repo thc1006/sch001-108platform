@@ -34,6 +34,7 @@
 - `LLM_CONCURRENCY`：WinLab 的 `qwen3.8-flash-next` 每個人同時只收 1 個請求（同一人的所有 key
   合計），所以預設 1。同一個帳號的其他服務也在用這個模型時，閘道照 429 的 `Retry-After` 等
   （沒給秒數的是用量超過或帳號暫停，等 60 秒），每一輪累計超過 120 秒才回忙線。
+- `LLM_IDLE_TIMEOUT_MS`：指定 JSON 格式的請求，引擎整段收完才送，閘道給兩倍時間（上限 300 秒）。
 - `LLM_MODEL`：換模型時，`LLM_CONTEXT_TOKENS`、`LLM_CONCURRENCY` 照 `GET /v1/models/<模型>` 的
   `winlab.context_tokens` 與 `winlab.concurrency` 改，`src/upstream.mjs` 的 `MAX_CHARS_PER_TOKEN`
   依新的詞表重新量過。
