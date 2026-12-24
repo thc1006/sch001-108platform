@@ -364,6 +364,19 @@ test('Breaker：連續 2 個任務卡住就斷開 30 秒，期間 wait() 給剩�
     assert.throws(() => breaker.enter(), (err) => err instanceof LimitError && err.code === 'busy' && err.retryAfter === 1);
 });
 
+test('Breaker：去試的任務收到 429 就恢復；之後再斷開，時間過了照樣放下一個去試', () => {
+    const { breaker, clock } = breakerAt();
+    breaker.finish(null, true);
+    breaker.finish(null, true);
+    clock.t = 30_000;
+    breaker.enter();
+    breaker.refused();
+    breaker.finish(null, true);
+    assert.equal(breaker.wait(), 30);
+    clock.t = 60_000;
+    assert.equal(breaker.wait(), 0);
+});
+
 test('Breaker：沒卡住的任務不改變計數；中間有一個收到回應就重新計算', () => {
     const { breaker, changes } = breakerAt();
     breaker.finish(null, true);
