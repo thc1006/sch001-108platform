@@ -37,14 +37,18 @@ async function settleFilters(page) {
 }
 
 /**
- * panelShown 回傳面板中心點是不是畫面上看得到、點得到的。讓開的面板位置沒變，只是被裁掉，
- * 只看 getBoundingClientRect() 分不出來。
+ * panelShown 回傳面板是不是畫面上看得到、點得到的。讓開的面板位置沒變，只是被裁掉，
+ * 只看 getBoundingClientRect() 分不出來。取樣點是面板落在視窗內那一段的中點：面板還沒釘住時，
+ * 下半部可能在視窗外。
  * @param {import('@playwright/test').Page} page @returns {Promise<boolean>}
  */
 const panelShown = (page) =>
     page.locator('[data-autohide-filters]').evaluate((el) => {
         const r = el.getBoundingClientRect();
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        const top = Math.max(r.top, 0);
+        const bottom = Math.min(r.bottom, window.innerHeight);
+        if (bottom <= top) return false;
+        const hit = document.elementFromPoint(r.left + r.width / 2, (top + bottom) / 2);
         return !!hit && el.contains(hit);
     });
 
