@@ -1120,7 +1120,9 @@ export function createGateway({
             const upstreamRefused = (failedWith instanceof UpstreamError && !failedWith.generated
                 && ['busy', 'unavailable', 'protocol'].includes(failedWith.code))
                 // 上游要求等太久、generate 沒重送的忙線
-                || (failedWith instanceof GenerationError && failedWith.code === 'busy');
+                || (failedWith instanceof GenerationError && failedWith.code === 'busy')
+                // 忙線重送途中取消或關機
+                || (refusedLast && abort.signal.aborted);
             if (!generationStarted || (!tokensSeen && (upstreamRefused || isTimeout(failedWith)))) {
                 ticket.refund();
                 usage.unstart(prefix);
