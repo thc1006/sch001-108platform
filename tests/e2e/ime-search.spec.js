@@ -11,15 +11,17 @@ const P = (p) => `${BASE}/sch001-108platform/${p}`;
 // 大學科系羅盤的搜尋框是 #search-bar，學長姐訪談是 #search-box，其他頁是 #search-input，一頁只有其中一個。
 const SEARCH = '#search-input, #search-bar, #search-box';
 
-/** composing 在搜尋框裡放 value，送 compositionstart（第一次）和 isComposing 的 input。 */
-const composing = (page, value) =>
-    page.locator(SEARCH).evaluate((el, value) => {
+/** composing 依序把 values 放進搜尋框，各送一次 isComposing 的 input；第一次先送 compositionstart。 */
+const composing = (page, ...values) =>
+    page.locator(SEARCH).evaluate((el, values) => {
         el.focus();
-        if (!el.dataset.composing) el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
-        el.dataset.composing = '1';
-        el.value = value;
-        el.dispatchEvent(new InputEvent('input', { bubbles: true, data: value, inputType: 'insertCompositionText', isComposing: true }));
-    }, value);
+        for (const value of values) {
+            if (!el.dataset.composing) el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+            el.dataset.composing = '1';
+            el.value = value;
+            el.dispatchEvent(new InputEvent('input', { bubbles: true, data: value, inputType: 'insertCompositionText', isComposing: true }));
+        }
+    }, values);
 
 /** end 送 compositionend；firefox 為 true 時再送一次 isComposing 是 false 的 input。 */
 const end = (page, firefox) =>
@@ -74,8 +76,8 @@ for (const [p, card, live, heading] of PAGES) {
 
         test('注音打得快：前一次沒有注音符號、緊接著有注音符號時不搜、不念', async ({ page }) => {
             await watchWrites(page, live);
-            await composing(page, '科');
-            await composing(page, '科ㄏ');
+            // 兩次要在同一次 evaluate 裡送：分開送，CI 忙的時候間隔會超過搜尋的 160ms 延遲。
+            await composing(page, '科', '科ㄏ');
             await page.waitForTimeout(SETTLE);
             expect(await writes(page)).toBe(0);
             expect(await page.locator(card).count()).toBeGreaterThan(0);
