@@ -1396,6 +1396,30 @@ test('429 沒帶 Retry-After：等 60 秒，兩次之後放棄', async (t) => {
     assert.deepEqual(delays, [60_000]);
 });
 
+test('JSON 模式回 structured_output_failed：拿掉 response_format、不思考，同一輪重送一次', async () => {
+    const request = { responseFormat: { type: 'json_schema', json_schema: { name: 'a', strict: true, schema: { type: 'object', required: ['a'], properties: { a: { type: 'string' } } } } } };
+    const failures = [
+        // 非串流的 502
+        new UpstreamError('unavailable', 'HTTP 502', { status: 502, retryable: true, detail: '{"error":{"type":"structured_output_failed","message":"x"}}' }),
+        // 串流中的錯誤事件，代號不一定留著
+        new UpstreamError('unavailable', '串流途中回報錯誤', { retryable: true, detail: '{"error":{"message":"structured output was incomplete (finish_reason=length); increase the output budget"}}' }),
+        new UpstreamError('unavailable', '串流途中回報錯誤', { retryable: true, upstreamCode: 'structured_output_failed' }),
+    ];
+    for (const error of failures) {
+        const { result, calls } = await run([{ error }, { content: ['{"a":"好"}'], finish: 'stop' }], { request });
+        assert.equal(result.content, '{"a":"好"}');
+        assert.equal(result.rounds, 1);
+        assert.equal(calls.length, 2);
+        assert.ok(calls[0].responseFormat);
+        assert.equal(calls[1].responseFormat, undefined);
+        assert.equal(calls[1].reasoningEffort, 'none');
+    }
+    // 只重送這一次：拿掉格式後同樣的錯誤就照一般錯誤處理
+    const { impl, calls } = scripted([{ error: failures[0] }, { error: failures[0] }]);
+    await assert.rejects(generate(config(), { messages: baseMessages, ...request }, { streamChatImpl: impl }), (err) => err === failures[0]);
+    assert.equal(calls.length, 2);
+});
+
 test('忙線預設最多重送 24 次', async () => {
     const { impl, calls } = scripted(Array.from({ length: 25 }, () => ({ error: busyNow() })));
     await assert.rejects(generate(config(), { messages: baseMessages }, { streamChatImpl: impl }), { code: 'busy' });
