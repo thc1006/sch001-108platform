@@ -1026,6 +1026,8 @@ test('各種錯誤對應到的代號、可否重試與建議等待時間', async
         ['demo-json', Object.assign(new GenerationError('incomplete', '正文超過上限'), { tooLong: true }), 'incomplete', false, undefined],
         ['demo-json', new GenerationError('timeout', '超時'), 'timeout', true, undefined, true],
         ['demo-json', new GenerationError('timeout', '超時'), 'busy', true, 30, false],
+        // 在請求裡等過還是忙：改給閘道的忙線秒數
+        ['demo-json', Object.assign(new UpstreamError('busy', '429', { status: 429, retryable: true, retryAfter: 5 }), { busyExhausted: true }), 'busy', true, 30],
         // 上游要求等待的時間比剩下的時限長、沒有重試：不論收到過 token 沒有，都照忙線轉告上游要求的秒數
         ['demo-json', new GenerationError('timeout', '重試要等', { retryAfter: 3600 }), 'busy', true, 3600, true],
         ['demo-json', new GenerationError('timeout', '重試要等', { retryAfter: 0 }), 'busy', true, 1, false],
