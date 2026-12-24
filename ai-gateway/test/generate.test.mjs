@@ -3569,6 +3569,14 @@ test('acceptJson：不合格的不收下而是重寫，寫完的不說被截斷�
     assert.equal(stale.calls[1].messages[3].content, `${REFORMAT_JSON_PROMPT}不合格的地方：${'𠮷'.repeat(200)}。`);
     assert.equal(stale.calls[2].messages[3].content, REFORMAT_JSON_PROMPT);
 
+    // 下一輪是被截斷的話，用截斷的指令，不帶上一次的原因
+    const cut = await run([
+        { content: ['{"items": [1]}'], finish: 'stop' },
+        { content: ['{"items": [1, 2'], finish: 'length' },
+        { content: ['{"items": [1, 2, 3]}'], finish: 'stop' },
+    ], { request: { responseFormat: format, acceptJson: (text) => threeItems(text) || { problem: '$.items 太短' } } });
+    assert.equal(cut.calls[2].messages[3].content, REWRITE_JSON_PROMPT);
+
     const prose = await run([{ content: ['以下是結果：{"items": [1, 2, 3]}'], finish: 'stop' }], { request: { responseFormat: format, acceptJson: threeItems } });
     assert.equal(prose.result.content, '以下是結果：{"items": [1, 2, 3]}');
     assert.equal(prose.calls.length, 1);
