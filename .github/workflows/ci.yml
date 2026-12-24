@@ -149,7 +149,7 @@ jobs:
       # upload-pages-artifact 預設只保留 1 天，過期後只重跑 deploy 會拿不到它。
       - name: Upload the candidate artifact
         id: pages
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           name: ${{ steps.artifact.outputs.name }}
           path: dist
