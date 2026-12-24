@@ -64,7 +64,7 @@ description: 工程學群申請常見的誤解：活動是不是越多越好、�
 - [《學習歷程 大學申請入學第二階段準備指南》（第 81、82 頁），教育部高等教育司委託臺大社會系作伙學團隊編（2025）](https://adm21.cmu.edu.tw/sites/default/files/%E5%AD%B8%E7%BF%92%E6%AD%B7%E7%A8%8B-%E5%A4%A7%E5%AD%B8%E7%94%B3%E8%AB%8B%E5%85%A5%E5%AD%B8%E7%AC%AC%E4%BA%8C%E9%9A%8E%E6%AE%B5%E6%BA%96%E5%82%99%E6%8C%87%E5%8D%97.pdf)
 - [〈學習歷程、備審資料與大學選才〉，教育部、大學招生委員會聯合會（2021 年 4 月，臺北市立陽明高中網站）](https://www.ymsh.tp.edu.tw/wp-content/uploads/doc/ym150/_self_store_17_self_attach_%E7%BF%92%E6%AD%B7%E7%A8%8B%E6%AA%94%E6%A1%88%E6%BA%96%E5%82%99%E5%BB%BA%E8%AD%B0-%E5%AD%B8%E7%BF%92%E6%AD%B7%E7%A8%8B%E8%88%87%E5%A4%A7%E5%AD%B8%E9%81%B8%E6%89%8D1100809.pdf)
 - [國立成功大學資訊工程學系「大學個人申請入學備審資料準備指引」（115 學年度）](https://www.csie.ncku.edu.tw/zh-hant/news/13048)
-- [TUN 大學網〈台大資工系教授：把握這原則 書審面試脫穎而出〉，林忠緯教授在 1111 人力銀行直播節目的建議（2021-03-05）](https://university.1111.com.tw/zone/university/discussTopic.asp?cat=University&id=240720)
+- [TUN 大學網〈台大資工系教授：把握這原則 書審面試脫穎而出〉，林忠緯教授在 1111 人力銀行直播節目的建議（2021-03-05，原頁已下架，2021-04-19 網頁存檔）](https://web.archive.org/web/20210419224736/https://university.1111.com.tw/zone/university/discussTopic.asp?cat=University&id=240720)
 - [116 學年度大學申請入學校系分則查詢（清大資工 APCS 組 011412／甲組 011382、陽明交大資工 013082／013062），大學甄選入學委員會](https://www.cac.edu.tw/apply116/query.php)
 - [ColleGo!「國立清華大學動力機械工程學系」](https://collego.edu.tw/Highschool/DepartmentIntro?dept_id=011036)
 - [ColleGo!「機械工程學類」](https://collego.edu.tw/Highschool/MajorIntro?current_major_id=14)
