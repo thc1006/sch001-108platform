@@ -50,9 +50,9 @@
         "host": "shs.k12ea.gov.tw"
       },
       "reason": "教育部國教署的 108 課綱資訊網。任何路徑都回同一個前端殼和 HTTP 200，頁面內容由 /api/Public 載入，頁面刪掉了狀態碼也不會變。API 網址照前端的寫法：uuid 是寫在前端程式裡的公開參數，cid 是目錄、oid 是文章。這台主機在 GitHub runner 上連不到，每週排程只會在週報「內容 API 檢查」那一行列出這個網址，不會打 API。到期前在台灣的網路上依序跑 npm run build:deployable、npm run check:site、node scripts/check-external-links.mjs，看報告的「內容 API 檢查」那一行，這一筆健康才延長期限。",
-      "evidence": "2026-11-04 在台灣照 reason 的步驟跑，報告的「內容 API 檢查」1 筆健康。同一天用 curl 查，結果和 10-27 相同：目錄頁和 /this/path/does/not/exist 回 HTTP 200、同一份 2283 bytes 的殼；cid 42 的 API 回 cid 42、cname「自主學習專區」；oid 90281 的 API 回 title「大專院校教授怎麼看備審」；cid 或 oid 改成 99999999 回 HTTP 200 與 {}；uuid 換成別的值回 HTTP 401。目錄頁的 uuid 帶 order=rank_a&pcid=26&hide=false 回 85 個目錄，有 cid 42 和 25558「自主學習成果」。2026-10-27 查：/site/12basic/category?root=42&cid=42 和 /this/path/does/not/exist 都回 HTTP 200、同一份 2283 bytes 的殼。用 Chromium 打開目錄頁，前端呼叫 https://shs.k12ea.gov.tw/api/Public?uuid=B23D22E0-449F-4413-A16C-D5689269B518&order=rank_a&pcid=26&cid=42&first=true，回一個 JSON 物件，cid 是 42、cname 是「自主學習專區」；打開文章頁，前端另外呼叫 https://shs.k12ea.gov.tw/api/Public?uuid=915AB9D0-D707-474B-8BAC-B6754103B716&first=true&cid=82&hide=false&oid=90281&subsitecid=26，回一個 JSON 物件，cid 是 82、oid 是 90281、title 是「大專院校教授怎麼看備審」。把 cid 或 oid 改成 99999999，或 oid 配上別的 cid，API 回 HTTP 200 與 {}，頁面顯示「找不到網頁」或一片空白。uuid 換成別的值時回 HTTP 401 與 {\"status\":false,\"message\":\"無權限\"}；不存在的 API 路徑回前端殼。同一天從 GitHub runner（ubuntu-latest）用 curl 連首頁與 /site/12basic/category?root=42&cid=42，25 秒內都沒有回應；pea.k12ea.gov.tw 也沒有回應，tpmso.k12ea.gov.tw 回 HTTP 200。",
+      "evidence": "2026-12-24 在台灣建置後跑健檢，報告的「內容 API 檢查」1 筆健康。同一天用 curl 查，結果和 11-04 相同：目錄頁和 /this/path/does/not/exist 回 HTTP 200、同一份 2283 bytes 的殼；cid 42 的 API 回 cid 42、cname「自主學習專區」；oid 90281 的 API 回 title「大專院校教授怎麼看備審」；cid 或 oid 改成 99999999 回 HTTP 200 與 {}。2026-11-04 查：uuid 換成別的值回 HTTP 401。目錄頁的 uuid 帶 order=rank_a&pcid=26&hide=false 回 85 個目錄，有 cid 42 和 25558「自主學習成果」。2026-10-27 查：/site/12basic/category?root=42&cid=42 和 /this/path/does/not/exist 都回 HTTP 200、同一份 2283 bytes 的殼。用 Chromium 打開目錄頁，前端呼叫 https://shs.k12ea.gov.tw/api/Public?uuid=B23D22E0-449F-4413-A16C-D5689269B518&order=rank_a&pcid=26&cid=42&first=true，回一個 JSON 物件，cid 是 42、cname 是「自主學習專區」；打開文章頁，前端另外呼叫 https://shs.k12ea.gov.tw/api/Public?uuid=915AB9D0-D707-474B-8BAC-B6754103B716&first=true&cid=82&hide=false&oid=90281&subsitecid=26，回一個 JSON 物件，cid 是 82、oid 是 90281、title 是「大專院校教授怎麼看備審」。把 cid 或 oid 改成 99999999，或 oid 配上別的 cid，API 回 HTTP 200 與 {}，頁面顯示「找不到網頁」或一片空白。uuid 換成別的值時回 HTTP 401 與 {\"status\":false,\"message\":\"無權限\"}；不存在的 API 路徑回前端殼。同一天從 GitHub runner（ubuntu-latest）用 curl 連首頁與 /site/12basic/category?root=42&cid=42，25 秒內都沒有回應；pea.k12ea.gov.tw 也沒有回應，tpmso.k12ea.gov.tw 回 HTTP 200。",
       "owner": "thc1006",
-      "expires": "2027-02-28",
+      "expires": "2027-05-31",
       "urls": [
         {
           "url": "https://shs.k12ea.gov.tw/site/12basic/category?root=42&cid=42",
@@ -68,9 +68,9 @@
         "host": "data.moenv.gov.tw"
       },
       "reason": "環境部環境資料開放平臺。/dataset/detail/ 底下不存在的資料集代號也回 HTTP 200，標題只剩「| 環境部環境資料開放平臺」，狀態碼看不出資料集還在不在。公民科技專案頁連到裁處記錄資料集 EMS_P_46。",
-      "evidence": "2026-10-31 在台灣用瀏覽器 UA 查：/dataset/detail/EMS_P_46 回 200、約 169 KB，<title>「列管事業污染源裁處資料 | 環境部環境資料開放平臺」；/dataset/detail/EMS_P_99999 回 200、約 102 KB，/dataset/detail/sch001-linkcheck-x 回 200，兩者的 <title> 都是「 | 環境部環境資料開放平臺」（開頭一個空白）。首頁 / 的標題是「首頁 | 環境部環境資料開放平臺」。",
+      "evidence": "2026-12-24 在台灣用健檢的 UA 查：/dataset/detail/EMS_P_46 回 200，<title>「列管事業污染源裁處資料 | 環境部環境資料開放平臺」；/dataset/detail/EMS_P_99999 與 /dataset/detail/sch001-linkcheck-x 回 200，<title> 是「 | 環境部環境資料開放平臺」（開頭一個空白）。首頁 / 的標題是「首頁 | 環境部環境資料開放平臺」。",
       "owner": "thc1006",
-      "expires": "2027-01-31",
+      "expires": "2027-05-31",
       "urls": [],
       "missingTitles": [
         "| 環境部環境資料開放平臺"
@@ -78,26 +78,12 @@
     },
     {
       "match": {
-        "host": "www.aesea.org"
-      },
-      "reason": "亞太能源科學教育協會（Next.js）。不存在的頁面回 HTTP 200，<head> 裡沒有標題，<title> 在 body 裡，是首頁的標題。網站分中文、英文兩種語言，GitHub runner 讀到的是英文的頁面，所以兩種語言的不存在頁面標題都列。",
-      "evidence": "2026-10-27 在台灣用健檢的 UA 查：/competitions/ibridge 回 200，<title>「iBridge橋梁設計與載重競賽 - AESEA 亞太能源與科學教育協會」在第 1806 byte。/competitions/sch001-linkcheck-…、/competitions/no-such-race、/sch001-linkcheck-… 都回 200、約 30 KB，</head> 在第 1879 byte，<title>「亞太能源科學教育協會 AESEA」在第 29 KB 左右（隨路徑長度變，量到 28999 到 29351 byte），body 裡另有「找不到頁面」。首頁 / 的標題也是「亞太能源科學教育協會 AESEA」。robots.txt 只擋 /admin、/portal。2026-11-02 的週報（#306）裡，runner 打的隨機路徑 /competitions/sch001-linkcheck-… 回 2xx，標題是「AESEA · Asia-Pacific Energy & Science Education Association」。2026-11-03 在台灣帶 Cookie NEXT_LOCALE=en 查：/en 和 /en/competitions/sch001-linkcheck-… 的 <title> 都是這個英文標題（原始碼寫成 &amp;），body 裡另有「not found」；/en/competitions/ibridge 的 <title> 是「iBridge Bridge Design Challenge - AESEA Asia-Pacific」。",
-      "owner": "thc1006",
-      "expires": "2027-01-31",
-      "urls": [],
-      "missingTitles": [
-        "亞太能源科學教育協會 AESEA",
-        "AESEA · Asia-Pacific Energy & Science Education Association"
-      ]
-    },
-    {
-      "match": {
         "host": "www.unews.com.tw"
       },
-      "reason": "大學問。/Group/Index/、/News/Info/ 底下不存在的編號回 HTTP 200 和首頁的標題。/School/Department/ 底下不存在時轉到 /Newschool/Department/、回 500，健檢列在無法判定、不通知；/School/Department/3/ 與 /School/Department/7/ 的隨機路徑每週列在沒有比對。2026-10-19 的週報裡這台主機的網址都判健康，GitHub runner 連得到頁面；runner 上讀到的標題沒有另外實測。",
-      "evidence": "2026-10-27 在台灣用健檢的 UA 查：站上連的 7 個網址都回 200，標題是「<頁名> | 大學問 - 升大學 找大學問」，/School/Department/ 的兩個轉到 /Newschool/Department/。/Group/Index/99999、/News/Info/99999998、/News/Info/99999999，以及這兩個目錄的 sch001-linkcheck-… 都回 200，標題「大學問 - 升大學 找大學問」，和首頁相同。/School/Department/3/99999 和 /School/Department/3/sch001-linkcheck-… 轉到 /Newschool/Department/… 回 500。robots.txt 回 404。",
+      "reason": "大學問。/Group/Index/、/News/Info/ 底下不存在的編號回 HTTP 200 和首頁的標題。/School/Department/ 底下不存在時轉到 /Newschool/Department/、回 500，健檢列在無法判定、不通知。2026-10-19 的週報裡這台主機的網址都判健康，GitHub runner 連得到頁面；runner 上讀到的標題沒有另外實測。",
+      "evidence": "2026-12-24 在台灣用健檢的 UA 查：站上連的 /News/Info/1874 健康。/Group/Index/99999、/News/Info/99999999、/News/Info/sch001-linkcheck-x 都回 200，標題「大學問 - 升大學 找大學問」，和首頁相同。/School/Department/3/99999 和 /School/Department/3/sch001-linkcheck-x 轉到 /Newschool/Department/… 回 500。",
       "owner": "thc1006",
-      "expires": "2027-01-31",
+      "expires": "2027-05-31",
       "urls": [],
       "missingTitles": [
         "大學問 - 升大學 找大學問"
@@ -105,25 +91,12 @@
     },
     {
       "match": {
-        "host": "taione.org"
-      },
-      "reason": "財團法人開源基金會。任何路徑都回 HTTP 200；站上連的頁面各有自己的 <title>，不存在的路徑回首頁的標題「開源基金會｜Taione Open Source Foundation」。站上只連 /fellowship/ 底下的頁面，沒有連首頁。",
-      "evidence": "2026-10-29 在台灣用健檢的 UA 查：/fellowship/about、/fellowship/tracks、/fellowship/faq、/fellowship/apply 都回 200，標題分別是「計畫介紹｜開源基金會」「開源專案｜開源基金會」「常見問題｜開源基金會」「計畫申請｜開源基金會」。/、/sch001-linkcheck-…、/fellowship/sch001-linkcheck-… 都回 200，<title>「開源基金會｜Taione Open Source Foundation」在第 538 byte。robots.txt 回 200。",
-      "owner": "thc1006",
-      "expires": "2027-01-31",
-      "urls": [],
-      "missingTitles": [
-        "開源基金會｜Taione Open Source Foundation"
-      ]
-    },
-    {
-      "match": {
         "host": "collego.edu.tw"
       },
       "reason": "大學選才與高中育才輔助系統 ColleGo!。不存在的學群、系所、文章編號轉到 /Login/Error500，不存在的路徑轉到 /Login/Error404，都回 HTTP 200、標題「Error」；不存在的學類回 200、124 bytes 的 alert 殼、沒有標題；/Media/Article/ 底下不是編號的路徑轉到 /Media/Portfolio，標題「焦點話題」。2026-10-19 的週報裡這台主機的網址都判健康，GitHub runner 連得到頁面；runner 上讀到的標題沒有另外實測。",
-      "evidence": "2026-10-27 在台灣用健檢的 UA 查：站上連的 24 個網址都回 200，標題是學群、學類、系所或文章名稱，CollegeList 是「認識學群」。CollegeIntro?current_college_id=99、9999，DepartmentIntro?dept_id=001999、999999、abc，Media/Article/99999、9999999 都轉到 /Login/Error500，標題「Error」；/Highschool/sch001-linkcheck-… 轉到 /Login/Error404，標題「Error」。MajorIntro?current_major_id=999、99998、99999 回 200、124 bytes、沒有 <title>。/Media/Article/sch001-linkcheck-… 轉到 /Media/Portfolio，標題「焦點話題」。DepartmentIntro 不帶 dept_id 時轉到 /Highschool/MajorList，標題「認識學類」，站上沒有這種網址，沒有列。沒有 robots.txt（轉到 /Login/Error404）。",
+      "evidence": "2026-12-24 在台灣用健檢的 UA 查：站上連的 112 個網址標題檢查都健康。CollegeIntro?current_college_id=99、9999，DepartmentIntro?dept_id=999999，Media/Article/9999999 都轉到 /Login/Error500，標題「Error」；/Highschool/sch001-linkcheck-x 轉到 /Login/Error404，標題「Error」。MajorIntro?current_major_id=99999 回 200、124 bytes、沒有 <title>。/Media/Article/sch001-linkcheck-x 轉到 /Media/Portfolio，標題「焦點話題」。",
       "owner": "thc1006",
-      "expires": "2027-01-31",
+      "expires": "2027-05-31",
       "urls": [],
       "missingTitles": [
         "Error",
@@ -136,9 +109,9 @@
         "host": "www.eden.org.tw"
       },
       "reason": "伊甸社會福利基金會。不存在的路徑以 301 補上結尾的斜線，再回 HTTP 200，標題和首頁相同，網址保留原路徑。2026-10-19 的週報裡這台主機的網址都判健康，GitHub runner 連得到頁面；runner 上讀到的標題沒有另外實測。",
-      "evidence": "2026-10-27 在台灣用健檢的 UA 查：/participate/become-a-volunteer/volunteer-needs/ 回 200，標題「伊甸社會福利基金會-志工需求」。/participate/become-a-volunteer/sch001-linkcheck-…/、/participate/become-a-volunteer/volunteer-needs-sch001-linkcheck-…/、/participate/become-a-volunteer/no-such-page/ 都回 200，標題「伊甸社會福利基金會」，和首頁相同。沒有 robots.txt（/robots.txt 以 301 轉到 /robots.txt/，標題和首頁相同）。",
+      "evidence": "2026-12-24 在台灣用健檢的 UA 與 curl 查：/participate/become-a-volunteer/volunteer-needs/ 回 200，標題「伊甸社會福利基金會-志工需求」；/participate/become-a-volunteer/sch001-linkcheck-x/ 回 200，標題「伊甸社會福利基金會」，和首頁相同。同一天健檢程式（Node）讀志工需求頁回 403，列在被站台拒絕。",
       "owner": "thc1006",
-      "expires": "2027-01-31",
+      "expires": "2027-05-31",
       "urls": [],
       "missingTitles": [
         "伊甸社會福利基金會"
@@ -149,9 +122,9 @@
         "host": "arch.thu.edu.tw"
       },
       "reason": "東海大學建築學系。/about/ 底下不存在的編號回 HTTP 200，標題只剩「| 東海大學建築學系」。設計學群科系風向標連 /about/1/。",
-      "evidence": "2026-10-29 在台灣用健檢的 UA 查：/about/1/ 回 200，標題「歷史沿革 | 東海大學建築學系」。/about/99999/ 回 200，標題「| 東海大學建築學系」。根目錄的 /sch001-linkcheck-x 回 404。",
+      "evidence": "2026-12-24 在台灣用健檢的 UA 查：/about/1/ 回 200，標題「歷史沿革 | 東海大學建築學系」。/about/99999/ 回 200，標題「| 東海大學建築學系」。根目錄的 /sch001-linkcheck-x 回 404。",
       "owner": "thc1006",
-      "expires": "2027-01-31",
+      "expires": "2027-05-31",
       "urls": [],
       "missingTitles": [
         "| 東海大學建築學系"
@@ -162,9 +135,9 @@
         "host": "www.arch.ncku.edu.tw"
       },
       "reason": "成功大學建築學系。/cht/article/ 底下不存在的頁面回 HTTP 200 和首頁的標題。設計學群科系風向標連 /cht/article/undergraduate-programs.html。",
-      "evidence": "2026-10-29 在台灣用健檢的 UA 查：/cht/article/undergraduate-programs.html 回 200，標題「大學部-國立成功大學建築學系」。/cht/article/sch001-linkcheck-x.html 回 200，標題「國立成功大學建築學系」，和首頁相同。根目錄的 /sch001-linkcheck-x 回 404。",
+      "evidence": "2026-12-24 在台灣用健檢的 UA 查：/cht/article/undergraduate-programs.html 回 200，標題「大學部-國立成功大學建築學系」。/cht/article/sch001-linkcheck-x.html 回 200，標題「國立成功大學建築學系」，和首頁相同。",
       "owner": "thc1006",
-      "expires": "2027-01-31",
+      "expires": "2027-05-31",
       "urls": [],
       "missingTitles": [
         "國立成功大學建築學系"
@@ -175,9 +148,9 @@
         "host": "web.arte.gov.tw"
       },
       "reason": "國立臺灣藝術教育館。/nsac/ 底下不存在的 .aspx 回 HTTP 200，標題「全國學生美術比賽-Error」。設計學群多元表現頁連 /nsac/rules.aspx。",
-      "evidence": "2026-10-29 在台灣用健檢的 UA 查：/nsac/rules.aspx 回 200，標題「全國學生美術比賽全國學生美術比賽-實施要點」。/nsac/sch001-linkcheck-x.aspx 回 200、約 200 bytes，標題「全國學生美術比賽-Error」。根目錄的 /sch001-linkcheck-x 回 404。",
+      "evidence": "2026-12-24 在台灣用健檢的 UA 查：/nsac/rules.aspx 回 200，標題「全國學生美術比賽全國學生美術比賽-實施要點」。/nsac/sch001-linkcheck-x.aspx 回 200、約 200 bytes，標題「全國學生美術比賽-Error」。",
       "owner": "thc1006",
-      "expires": "2027-01-31",
+      "expires": "2027-05-31",
       "urls": [],
       "missingTitles": [
         "全國學生美術比賽-Error"
@@ -188,9 +161,9 @@
         "host": "aa.nycu.edu.tw"
       },
       "reason": "陽明交通大學教務處。/aa/ch/app/data/view 的 id 不存在時以 303 轉到 /aa/ch/index，回 HTTP 200，標題和首頁相同；serno 不對時轉到 /aa/ch/error，標題「錯誤訊息頁面」。/userfiles/ 底下不存在的檔案回 404。runner 上讀到的標題沒有另外實測。",
-      "evidence": "2026-10-29 在台灣用瀏覽器 UA 查：/aa/ch/app/data/view?module=nycu0073&id=4476&serno=300f531d-… 回 200，標題「申請入學書審指引-【申請入學】115學年度各學系書面審查資料準備指引-國立陽明交通大學教務處」。同一網址把 id 換成 99999999 轉到 /aa/ch/index，回 200，標題「國立陽明交通大學教務處」，和首頁相同；serno 換成全 0 轉到 /aa/ch/error，標題「錯誤訊息頁面」。/aa/ch/app/data/sch001-linkcheck-x、/userfiles/aach/files/20990101000000000.pdf、/robots.txt 都回 404 JSON。",
+      "evidence": "2026-12-24 在台灣用健檢的 UA 查：/aa/ch/app/data/view?module=nycu0073&id=4476&serno=300f531d-… 回 200，標題「申請入學書審指引-【申請入學】115學年度各學系書面審查資料準備指引-國立陽明交通大學教務處」。同一網址把 id 換成 99999999 轉到 /aa/ch/index，回 200，標題「國立陽明交通大學教務處」，和首頁相同；serno 換成全 0 轉到 /aa/ch/error，標題「錯誤訊息頁面」。/aa/ch/app/data/sch001-linkcheck-x 回 404。",
       "owner": "thc1006",
-      "expires": "2027-01-31",
+      "expires": "2027-05-31",
       "urls": [],
       "missingTitles": [
         "國立陽明交通大學教務處",
@@ -202,9 +175,9 @@
         "host": "www.hhsh.chc.edu.tw"
       },
       "reason": "國立溪湖高中的檔案下載 resource/openfid.php?id=…。檔案不存在時回 HTTP 200、text/html、沒有 <title>，內容只有「檔案不存在(2103)」，狀態碼看不出檔案還在不在。",
-      "evidence": "2026-10-30 在台灣用瀏覽器 UA 查：id=2873 回 200、application/pdf、約 1 MB；id=99999999 回 200、text/html、21 byte，沒有 <title>，內容是「檔案不存在(2103)」。同目錄的隨機路徑 /resource/sch001-linkcheck-… 回 404。",
+      "evidence": "2026-12-24 在台灣用健檢的 UA 查：id=2873 回 200、約 1 MB 的檔案；id=99999999 回 200、21 bytes，沒有 <title>，內容是「檔案不存在(2103)」。",
       "owner": "thc1006",
-      "expires": "2027-01-31",
+      "expires": "2027-05-31",
       "urls": [],
       "missingTitles": [
         ""
@@ -215,9 +188,9 @@
         "host": "www.108epo.com"
       },
       "reason": "作伙學（教育部學習歷程檔案審議計畫）的文章 results-detail.php?Key=…。不存在的 Key 回 HTTP 200，頁面只是一段 SweetAlert 提示的殼，沒有 <title>，狀態碼看不出文章還在不在。",
-      "evidence": "2026-10-30 在台灣用瀏覽器 UA 查：Key=30 回 200、約 26 KB，<title> 是「課程學習成果作品呈現建議（四）—— 獨特性與真實性（含範例） | 成果展示 | 作伙學」；Key=99999 回 200、569 byte，沒有 <title>，內容是呼叫 Swal.fire 的 script。",
+      "evidence": "2026-12-24 在台灣用健檢的 UA 查：Key=30 回 200、約 26 KB，<title> 是「課程學習成果作品呈現建議（四）—— 獨特性與真實性（含範例） | 成果展示 | 作伙學」；Key=99999 回 200、569 bytes，沒有 <title>，內容是呼叫 Swal.fire 的 script。",
       "owner": "thc1006",
-      "expires": "2027-01-31",
+      "expires": "2027-05-31",
       "urls": [],
       "missingTitles": [
         ""
