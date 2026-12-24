@@ -736,13 +736,12 @@ test('data：官網明講「尚未公布」的競賽不得被補上猜測日期'
     assert.equal(ari.deadline, '');
     assert.ok(ari.registrationNote?.includes('未公布'));
 
-    // 官網時程寫報名到 2027-03-11 23:59 UTC，但報名平台 my.technovation.org 逐字「Registration closed」、
-    // Get Involved 頁逐字「Student registration is closed」。填了截止日卡片就會顯示「報名中」，
-    // 所以截止日留空，用 registrationNote 說明。
+    // 官網時程寫報名到 2027-03-11 23:59 UTC。season-status API 的 student 在 2026-12-24 是
+    // open，Get Involved 頁寫「Student registration is open」。
     const techno = find('Technovation');
-    assert.equal(techno.deadline, '');
-    assert.equal(techno.deadlineAt, undefined);
-    assert.ok(techno.registrationNote?.includes('2027-03-11'));
+    assert.equal(techno.deadline, '2027-03-11');
+    assert.equal(techno.deadlineAt, '2027-03-11T23:59:00Z');
+    assert.equal(techno.registrationNote, undefined);
     // 舊平台 my.technovationchallenge.org 已改成轉介頁，描述不能再寫舊平台的狀態
     assert.ok(textOf(techno).includes('報名平台已搬到 my.technovation.org'));
     assert.ok(!textOf(techno).includes('仍沿用 Technovation Girls'));
@@ -1105,7 +1104,6 @@ test('data：#195 B 區改寫的描述與 HITCON 的狀態列不得被改回舊�
 // #195 範圍三：要等官網更新或報名期換場的條目，看門狗在這些日期之後的第一份週報通知。
 test('data：#195 範圍三的條目設了預定重查日', () => {
     const due = {
-        Technovation: '2026-11-10', // season-status API 的 doors 裡 student 的 open 2026-10-27 仍是 false
         'NASA Space Apps': '2026-11-16', // 2026 屆 11/14–15 舉行
         'IHBB Asia': '2027-02-01', // 線上春季賽的報名表還沒上線
         'Advent of Code': '2026-12-01', // 謎題 12 月 1 日開始
