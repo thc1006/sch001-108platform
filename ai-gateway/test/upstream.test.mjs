@@ -97,13 +97,15 @@ test('onResponse：包在 200 裡的 429 回報 429，其他沒有串流的回�
         json({ error: { message: 'busy', code: '429' } }),
         json({ error: { message: 'down', code: '503' } }),
         json({ object: 'error', message: 'busy', code: 429 }),
+        json({ message: 'busy', code: 429 }),
     ], async (up) => {
         const statuses = [];
         const onResponse = (status) => statuses.push(status);
         await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse }), { code: 'busy' });
         await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse }), { code: 'unavailable' });
         await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse }), { code: 'busy' });
-        assert.deepEqual(statuses, [429, 200, 429]);
+        await assert.rejects(streamChat(testConfig(up.origin), basicPayload(), { onResponse }), { code: 'busy' });
+        assert.deepEqual(statuses, [429, 200, 429, 429]);
     });
 });
 
