@@ -494,8 +494,10 @@ test('真實語料：competitions.json 的擷取結果與實測一致', async ()
         assert.match(host, /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/, `${host} 不是合法主機名`);
     }
 
-    // 實測基準：51 個候選、48 個真網域。資料變動時這個數字會變，屆時請一併
+    // 實測基準：50 個候選、47 個真網域。資料變動時這個數字會變，屆時請一併
     // 重新查證新增的網域，而不是直接把數字改掉。
+    //
+    // 2026-12-24：HMUN China 的原站可以開啟，sourceNote 拿掉 Squarespace 內建網址，候選與通過各少 1 個。
     //
     // 2026-12-24：picoCTF 的 sourceNote 拿掉已連不上的 picoctf.org 與裸網域 picoCTF.com，候選與通過各少 2 個。
     // picoctf.org 的名稱伺服器對查詢回 REFUSED。
@@ -561,8 +563,8 @@ test('真實語料：competitions.json 的擷取結果與實測一致', async ()
     // 引用的是 www.aksf.org 而不是 apex 的 aksf.org：apex 那台主機 https 連線
     // 會被重設、http 回 404（連測三次一致，DNS 解得到 193.2.68.165），內容在
     // www.aksf.org 上。引用 apex 的話，看門狗每週都會報一次永遠修不好的死連結。
-    assert.equal(candidates.length, 51, `stage 1 候選數變了（實際 ${candidates.length}）——請重新查證後再更新此基準`);
-    assert.equal(accepted.length, 48, `stage 2 通過數變了（實際 ${accepted.length}）——請重新查證後再更新此基準`);
+    assert.equal(candidates.length, 50, `stage 1 候選數變了（實際 ${candidates.length}）——請重新查證後再更新此基準`);
+    assert.equal(accepted.length, 47, `stage 2 通過數變了（實際 ${accepted.length}）——請重新查證後再更新此基準`);
 
     // ichosc.org 的 https 會逾時，IChO 的描述點名 www.ichosc.org。改回 apex 時候選數不變，要另外擋。
     assert.ok(!candidates.some((host) => host === 'ichosc.org'), 'IChO 的描述應寫 www.ichosc.org');
