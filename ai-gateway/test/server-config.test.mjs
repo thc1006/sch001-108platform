@@ -23,12 +23,12 @@ test('loadServerConfig：預設值', () => {
         clientIpHeader: '',
         trustedProxies: [],
         concurrency: 1,
-        maxQueue: 8,
+        maxQueue: 4,
         queueTimeoutMs: 240_000,
         rateLimitWindowMs: 600_000,
         rateLimitMax: 100,
         requestLimitPerMinute: 120,
-        clientMaxInflight: 6,
+        clientMaxInflight: 4,
         v6Prefix: 64,
         blockSources: [],
         bodyTimeoutMs: 10_000,
@@ -152,7 +152,7 @@ test('LOG_LEVEL 不合法：退回 info，警告裡的原值經過跳脫（不�
 test('數值設定超出範圍：退回預設並警告', () => {
     const { config, warnings } = load({ RATE_LIMIT_MAX: '5000', CLIENT_MAX_INFLIGHT: '0', LLM_CONCURRENCY: '9', PORT: '70000' });
     assert.equal(config.rateLimitMax, 100);
-    assert.equal(config.clientMaxInflight, 6);
+    assert.equal(config.clientMaxInflight, 4);
     assert.equal(config.concurrency, 1);
     assert.equal(config.port, 8787);
     assert.equal(warnings.length, 4);
