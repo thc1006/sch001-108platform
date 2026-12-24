@@ -1387,7 +1387,7 @@
     },
     {
       "title": "新加坡與亞洲數學奧林匹亞 (SASMO)",
-      "organizer": "Singapore International Math Olympiad Challenge",
+      "organizer": "Singapore International Mastery Contests Centre (SIMCC)",
       "category": "數理",
       "level": "國際",
       "form": "個人",
@@ -1395,12 +1395,16 @@
       "eligibility": "公開報名",
       "mode": "實體",
       "deadline": "",
-      "registrationNote": "2027 屆時程尚未公布",
-      "sourceCheckedAt": "2026-10-23",
-      "sourceNote": "原 www.sasmo.sg 網域已失守：之前轉到聯盟廣告頁，2026-12-24 查轉到一個沒有提到主辦單位 SIMCC 的備考文章網站，都不是 SASMO 官方網站，不要再連過去。現行官網為 sasmo.simcc.org。SASMO 官網：「SASMO is open to all Kindergarten 2, Pri 1 to 6, Secondary 1 to 4 and JC1/2 students (K2 to grade 12 students)」。台灣夥伴的資格寫「須在台灣的學校就讀」。晉級鏈出自 simcc.tw/sasmo-2026/。",
+      "eventStartsAt": "2027-03-08",
+      "eventEndsAt": "2027-04-10",
+      "registrationNote": "2027 屆台灣報名日期未公布",
+      "sourceCheckedAt": "2026-12-24",
+      "sourceNote": "原 www.sasmo.sg 網域已失守：之前轉到聯盟廣告頁，2026-12-24 查轉到一個沒有提到主辦單位 SIMCC 的備考文章網站，都不是 SASMO 官方網站，不要再連過去。現行官網為 sasmo.simcc.org。SASMO 官網：「SASMO is open to all Kindergarten 2, Pri 1 to 6, Secondary 1 to 4 and JC1/2 students (K2 to grade 12 students)」。台灣夥伴的資格寫「須在台灣的學校就讀」。晉級鏈出自 simcc.tw/sasmo-2026/。2026-12-24：官網報名頁「Competition Date: 8th March – 10th April 2027 (exact date set by Country Council Partner)」「Global Results Release Date: 28th April 2027」，台灣夥伴網站只有 2026 簡章。主辦全名依 SIMCC 官網的合作夥伴頁；原本填的 Singapore International Math Olympiad Challenge 是另一項比賽 SIMOC。",
+      "recheckOn": "2027-02-01",
+      "recheckNote": "2026 屆台灣 3 月 9 日開放報名，二月初查台灣夥伴的 2027 簡章",
       "url": "https://sasmo.simcc.org/",
       "description": "新加坡 SIMCC 辦的收費數學競賽，幼兒園大班到 12 年級可參加。台灣由 Ding Sheng Global 承辦，限在台灣的學校就讀的學生。",
-      "details": "SIMCC 全名 Singapore International Mastery Contests Centre。Ding Sheng Global 是 SIMCC 的台灣官方夥伴（simcc.tw）。\n2026 屆台灣報名 3/9 至 3/31，4/18 線上考試，報名費新台幣 800 元。2027 屆還沒公布。\nSASMO 拿到銀牌以上可以參加 IJMO 全球賽，銅牌可以參加 SIMOC。"
+      "details": "Ding Sheng Global 是 SIMCC 的台灣官方夥伴（simcc.tw）。\n2027 年國際考生的考試期間是 3 月 8 日至 4 月 10 日，台灣的考試日由夥伴決定，成績 4 月 28 日公布。台灣的 2027 年報名日期和費用還沒公布。\n2026 屆台灣報名 3/9 至 3/31，4/18 線上考試，報名費新台幣 800 元。\nSASMO 拿到銀牌以上可以參加 IJMO 全球賽，銅牌可以參加 SIMOC。"
     },
     {
       "title": "東南亞數學奧林匹亞 (SEAMO)",
