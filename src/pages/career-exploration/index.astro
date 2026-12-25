@@ -594,13 +594,17 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
                     if (!error.partial && !chatInput.value.trim()) chatInput.value = question;
                 }
             } finally {
-                chatReset.hidden = !chatTurns.length;
                 if (drawDraft) drawDraft.cancel();
+                // 要等的期間也不顯示「重新開始對話」：按下去會把要等多久的訊息清掉
+                const ready = () => {
+                    enableChat(originalLabel);
+                    chatReset.hidden = !chatTurns.length;
+                };
                 if (waitMs) {
                     chatSubmitLabel.textContent = '請稍候';
-                    setTimeout(() => enableChat(originalLabel), waitMs);
+                    setTimeout(ready, waitMs);
                 } else {
-                    enableChat(originalLabel);
+                    ready();
                 }
                 // Safari 點按鈕不給焦點，滑鼠按了取消時焦點不在進度區塊裡，finish() 不會把它交給輸入框。
                 if (controller.signal.aborted) chatInput.focus();
