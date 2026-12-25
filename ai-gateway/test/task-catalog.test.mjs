@@ -337,6 +337,16 @@ test('career-chat：追問帶前 3 輪；指令把「看不到之前的對話」
     }
 });
 
+// 多帶一題閘道會回 400；提示和隱私頁寫的題數也要是同一個數字
+test('career-chat：生涯探索頁帶的題數和兩處說明，跟閘道收的上限一致', () => {
+    const { maxTurns } = catalog.get('career-chat').history;
+    const read = (file) => readFileSync(new URL(`../../src/pages/${file}`, import.meta.url), 'utf8');
+    const page = read('career-exploration/index.astro');
+    assert.ok(page.includes(`.slice(-${maxTurns});`));
+    assert.ok(page.includes(`AI 記得最近 ${maxTurns} 題的問答`));
+    assert.ok(read('privacy.astro').includes(`最近 ${maxTurns} 題的問題和回答會一起送出`));
+});
+
 test('career-chat：200 字內，不約學生下次再談，校系規定請學生到校系網頁和甄選會、考分會的校系分則查', () => {
     const { instructions } = catalog.get('career-chat');
     assert.match(instructions, /總長度不要超過 200 字/);
