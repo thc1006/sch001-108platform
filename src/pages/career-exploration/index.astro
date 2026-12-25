@@ -59,8 +59,9 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
                 {/* 沒有輸入就送出時的提示。看得到的那行不是 live region，由 #chat-status 唸。 */}
                 <p id="chat-input-error" class="mt-2 text-sm font-semibold text-red-700" hidden></p>
                 <p id="chat-status" role="status" class="sr-only"></p>
-                {/* career-chat 每次只送這一題，不帶先前的對話（ai-gateway/src/task-catalog.mjs）。 */}
-                <p id="chat-input-hint" class="mt-2 text-sm text-gray-500">每一題都分開回答，AI 看不到前面的問答。想接著問，請把需要的背景寫進同一題，最多 200 字。</p>
+                {/* 追問時帶前 3 題的問答和閘道給的簽章，閘道不存對話（ai-gateway/src/history.mjs）。 */}
+                <p id="chat-input-hint" class="mt-2 text-sm text-gray-500">可以接著追問，AI 記得最近 3 題的問答；重新整理頁面就清掉。每題最多 200 字。</p>
+                <button type="button" id="chat-reset" class="py-1 text-sm text-indigo-700 underline hover:text-indigo-900" hidden>重新開始對話</button>
                 <div id="chat-progress"></div>
                 {/* 不經過 AI，閘道忙線或失敗時也看得到。不在 live region 裡，回答進來時不會重唸。號碼與用途照閘道 career-chat 的指令。 */}
                 <p id="chat-help" class="mt-2 text-sm text-gray-600">想傷害自己時，打<a href="tel:1925" class="text-indigo-700 underline hover:text-indigo-900">衛福部安心專線 1925</a>，<a href="tel:119" class="text-indigo-700 underline hover:text-indigo-900">有立即危險撥 119</a>；被家暴、被大人虐待、性侵害或性騷擾時，打<a href="tel:113" class="text-indigo-700 underline hover:text-indigo-900">衛福部保護專線 113</a>，<a href="tel:110" class="text-indigo-700 underline hover:text-indigo-900">正在被打或被侵害撥 110</a>。兩支專線都是 24 小時。</p>
@@ -407,10 +408,13 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
         }
 
         // prompt 與學群資料都在閘道的 career-chat 任務（ai-gateway/src/task-catalog.mjs），
-        // 頁面一次只送這一題，不帶先前的對話。
+        // 追問時頁面帶上最近幾題的問答，閘道不存對話。
         const chatLog = document.getElementById('chat-log');
         const chatProgress = document.getElementById('chat-progress');
         const chatSubmitLabel = chatSubmit.querySelector('span');
+        const chatReset = document.getElementById('chat-reset');
+        // 完成的問答和閘道給的簽章，追問時帶最近 3 題。只放在記憶體，重新整理就清掉
+        let chatTurns = [];
         // platform-ai.js 沒載入成功時沒有 describeError 可用，改顯示這句。
         const FALLBACK_ERROR_TEXT = 'AI 功能沒有載入，請重新整理頁面再試一次。';
         let chatBusy = false;
@@ -497,6 +501,8 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
             chatLog.appendChild(asked.row);
             scrollToBottom();
             chatInput.value = '';
+            // 回答送達前不清除，免得清掉之後又冒出上一題的回答
+            chatReset.hidden = true;
             // 現在就交回輸入框：等回答到了才搬，VoiceOver 可能漏唸回答（WebKit bug 222190）。
             chatInput.focus();
 
@@ -544,7 +550,8 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
                 };
                 // 部署後十分鐘內，瀏覽器快取裡的 platform-ai.js 可能還是沒有 perFrame 的舊版，那時每段都畫。
                 drawDraft = PlatformAI.perFrame ? PlatformAI.perFrame(draw) : Object.assign(draw, { cancel() {} });
-                const { result } = await PlatformAI.runTask('career-chat', { question }, {
+                const input = chatTurns.length ? { question, history: chatTurns } : { question };
+                const { result, signature } = await PlatformAI.runTask('career-chat', input, {
                     signal: controller.signal,
                     onProgress: progress.update,
                     onDelta: drawDraft,
@@ -555,6 +562,8 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
                 answer.text.innerHTML = PlatformAI.renderMarkdown(result, ANSWER_MARKDOWN);
                 linkHelpNumbers(answer.text);
                 settle(answer);
+                // 沒有簽章（快取裡舊版的 platform-ai.js 不回傳）就不記
+                if (signature) chatTurns = [...chatTurns, { question, answer: result, signature }].slice(-3);
             } catch (error) {
                 if (progress) progress.finish();
                 // 錯誤帶著已經收到的答案（沒寫完、斷線、逾時、接續輪忙線）：先進紀錄、標明沒有寫完，訊息接在後面
@@ -572,6 +581,11 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
                 notice.text.classList.add(error && error.name === 'AbortError' ? 'text-gray-600' : 'text-red-700');
                 notice.text.textContent = typeof PlatformAI === 'undefined' ? FALLBACK_ERROR_TEXT : PlatformAI.describeError(error);
                 settle(notice);
+                // 簽章驗不過：丟掉記住的問答，問題放回輸入框讓學生補上背景
+                if (error && error.field === 'history') {
+                    chatTurns = [];
+                    if (!chatInput.value.trim()) chatInput.value = question;
+                }
                 // 閘道說要等時把問題放回輸入框，已經顯示沒寫完的答案、或已經打了下一題就不放。
                 // 其他失敗不放回：按鈕馬上能按，連按 Enter 會一直重送
                 if (error && WAIT_CODES.includes(error.code) && error.retryAfter > 0) {
@@ -580,6 +594,7 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
                     if (!error.partial && !chatInput.value.trim()) chatInput.value = question;
                 }
             } finally {
+                chatReset.hidden = !chatTurns.length;
                 if (drawDraft) drawDraft.cancel();
                 if (waitMs) {
                     chatSubmitLabel.textContent = '請稍候';
@@ -593,6 +608,14 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
         }
 
         chatSubmit.addEventListener('click', handleChatSubmit);
+        // 清掉記住的問答和畫面上的訊息，只留招呼。先移焦點再藏按鈕，焦點才不會掉到 <body>
+        chatReset.addEventListener('click', () => {
+            chatTurns = [];
+            while (chatLog.children.length > 1) chatLog.lastElementChild.remove();
+            chatInput.focus();
+            chatReset.hidden = true;
+            announceChat('已清除對話，AI 不記得前面的問答了。');
+        });
         // 用注音、倉頡選字時按 Enter 是確定選字，不能送出。結束選字的那個 keydown 在 Safari 的
         // isComposing 是 false，照 MDN keydown 頁的寫法，keyCode 229 也一起擋。
         chatInput.addEventListener('keydown', (e) => {
