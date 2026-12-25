@@ -229,6 +229,23 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
         expect(JSON.parse(calls[2].body)).toEqual({ input: { question: '那數學呢？' } });
     });
 
+    test('追問碰到忙線、要等 30 秒 → 等待期間不顯示「重新開始對話」，時間到才出現', async ({ page }) => {
+        await page.clock.install({ time: 0 });
+        await page.clock.pauseAt(10_000);
+        await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
+        await page.evaluate(() => { Math.random = () => 0; });
+        const reset = page.getByRole('button', { name: '重新開始對話' });
+        await ask(page, '我喜歡畫畫');
+        await push(page, done('推薦你 **設計學群**。', 'sig-1'));
+        await expect(reset).toBeVisible();
+        await ask(page, '要考什麼？');
+        await push(page, sse('error', { code: 'busy', message: BUSY, retryable: true, retryAfter: 30 }));
+        await expect(aiText(page, 4)).toHaveText(BUSY.replace(/。$/, '（大約 30 秒後可以再試）。'));
+        await expect(reset).toBeHidden();
+        await page.clock.runFor(30_000);
+        await expect(reset).toBeVisible();
+    });
+
     test('閘道說前面的對話失效 → 忘掉記住的問答，問題放回輸入框，下一次不帶', async ({ page }) => {
         const STALE = '前面的對話已經失效，請把需要的背景寫進問題再送一次。';
         await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
