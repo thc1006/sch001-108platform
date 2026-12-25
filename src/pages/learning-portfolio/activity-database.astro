@@ -73,6 +73,7 @@ const competitionCount = competitionData.competitions.length;
     {/* 活動的完整說明，內容由 openDetail() 填入。做法和競賽頁的 comp-dialog 相同。 */}
     <dialog id="activity-dialog" aria-labelledby="activity-dialog-title" class="modal-content activity-dialog bg-white text-inherit w-11/12 max-w-none md:max-w-3xl m-auto rounded-lg shadow-lg overflow-y-auto outline outline-transparent"></dialog>
 
+    <script is:inline src="../shared/search-match.js"></script>
     <script is:inline src="../shared/detail-dialog.js"></script>
     <script is:inline>
         // 資料改由同目錄的 activity-database.json 載入（見下方 loadData）。
@@ -243,15 +244,15 @@ const competitionCount = competitionData.competitions.length;
         }
 
         function renderActivities() {
-            const searchTerm = searchInput.value.toLowerCase();
+            const matches = SiteSearch.matcher(searchInput.value);
             const selectedCategory = categoryFilter.value;
             const selectedForm = formFilter.value;
 
             const filteredActivities = activities.filter(activity => {
                 // 和競賽頁一樣，詳細資訊收在對話框裡的字也找得到。
                 const details = typeof activity.details === 'string' ? activity.details : '';
-                const searchCorpus = `${activity.title} ${activity.organizer} ${activity.category} ${activity.description} ${details}`.toLowerCase();
-                const matchesSearch = searchCorpus.includes(searchTerm);
+                const searchCorpus = `${activity.title} ${activity.organizer} ${activity.category} ${activity.description} ${details}`;
+                const matchesSearch = matches(searchCorpus);
                 const matchesCategory = selectedCategory === 'all' || activity.category === selectedCategory;
                 const matchesForm = selectedForm === 'all' || String(activity.form || '').includes(selectedForm);
                 return matchesSearch && matchesCategory && matchesForm;

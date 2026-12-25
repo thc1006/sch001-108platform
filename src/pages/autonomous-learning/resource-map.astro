@@ -94,6 +94,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         </section>
     </main>
 
+    <script is:inline src="../shared/search-match.js"></script>
     <script is:inline src="../shared/platform-ai.js"></script>
     <script is:inline>
         const resources = [
@@ -126,13 +127,13 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         }
 
         function renderResources() {
-            const searchTerm = searchInput.value.toLowerCase();
+            const matches = SiteSearch.matcher(searchInput.value);
             const selectedType = typeFilter.value;
             const selectedCategory = categoryFilter.value;
 
             const filteredResources = resources.filter(resource => {
-                const searchCorpus = `${resource.title} ${resource.description} ${resource.best_for}`.toLowerCase();
-                const matchesSearch = searchCorpus.includes(searchTerm);
+                const searchCorpus = `${resource.title} ${resource.description} ${resource.best_for}`;
+                const matchesSearch = matches(searchCorpus);
                 const matchesType = selectedType === 'all' || resource.type === selectedType;
                 const matchesCategory = selectedCategory === 'all' || resource.category === selectedCategory || resource.category === 'all';
                 return matchesSearch && matchesType && matchesCategory;
