@@ -192,10 +192,11 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
         for (const [i, question] of ['一', '二', '三', '四', '五'].entries()) {
             await ask(page, question);
             // 第 2 題的回答沒有簽章
-            await push(page, done(`答${question}`, i === 1 ? undefined : `sig-${question}`));
+            // 回答帶記號：帶回去的要是簽過的原文，存了畫面上的字會比對不到
+            await push(page, done(`答 **${question}**`, i === 1 ? undefined : `sig-${question}`));
             await expect(messages(page)).toHaveCount(2 * i + 3);
         }
-        const turn = (q) => ({ question: q, answer: `答${q}`, signature: `sig-${q}` });
+        const turn = (q) => ({ question: q, answer: `答 **${q}**`, signature: `sig-${q}` });
         expect(await bodies()).toEqual([
             { question: '一' },
             { question: '二', history: [turn('一')] },
