@@ -9,7 +9,7 @@ const BASE = process.env.SITE_BASE_URL || 'http://localhost:8001';
 const PAGE = `${BASE}/sch001-108platform/career-exploration/index.html`;
 
 const ACCEPTED = sse('accepted', { requestId: 'req-1', task: 'career-chat' });
-const done = (result) => sse('done', { result, rounds: 1, continuations: [], usage: {}, elapsedMs: 1000 });
+const done = (result, signature) => sse('done', { result, signature, rounds: 1, continuations: [], usage: {}, elapsedMs: 1000 });
 const delta = (text) => sse('delta', { text });
 const push = (page, ...chunks) => page.evaluate((chunks) => chunks.forEach((c) => window.__stream.push(c)), chunks);
 
@@ -184,6 +184,73 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
             { input: { question: '我喜歡畫畫' } },
             { input: { question: '那如果我也喜歡數學呢？' } },
         ]);
+    });
+
+    test('追問帶上閘道簽過的前 3 題問答；沒有簽章的回答不帶', async ({ page }) => {
+        await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
+        const bodies = () => page.evaluate(() => window.__calls.map((c) => JSON.parse(c.body).input));
+        for (const [i, question] of ['一', '二', '三', '四', '五'].entries()) {
+            await ask(page, question);
+            // 第 2 題的回答沒有簽章
+            await push(page, done(`答${question}`, i === 1 ? undefined : `sig-${question}`));
+            await expect(messages(page)).toHaveCount(2 * i + 3);
+        }
+        const turn = (q) => ({ question: q, answer: `答${q}`, signature: `sig-${q}` });
+        expect(await bodies()).toEqual([
+            { question: '一' },
+            { question: '二', history: [turn('一')] },
+            { question: '三', history: [turn('一')] },
+            { question: '四', history: [turn('一'), turn('三')] },
+            { question: '五', history: [turn('一'), turn('三'), turn('四')] },
+        ]);
+        await ask(page, '六');
+        expect((await bodies())[5].history).toEqual([turn('三'), turn('四'), turn('五')]);
+    });
+
+    test('「重新開始對話」清掉訊息和記住的問答，焦點回輸入框並念出；回答進行中不顯示', async ({ page }) => {
+        await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
+        const reset = page.getByRole('button', { name: '重新開始對話' });
+        await expect(reset).toBeHidden();
+        await watchStatus(page, '#chat-status');
+        await ask(page, '我喜歡畫畫');
+        await push(page, done('推薦你 **設計學群**。', 'sig-1'));
+        await expect(reset).toBeVisible();
+        // 追問進行中不顯示：這時清掉的話，回答會單獨出現、還會被記住
+        await ask(page, '要考什麼？');
+        await expect(reset).toBeHidden();
+        await push(page, done('看校系分則。', 'sig-2'));
+        await reset.click();
+        await expect(messages(page)).toHaveCount(1);
+        await expect(page.locator('#chat-input')).toBeFocused();
+        await expect(reset).toBeHidden();
+        await expect.poll(() => statusWrites(page)).toContain('已清除對話，AI 不記得前面的問答了。');
+        await ask(page, '那數學呢？');
+        const calls = await page.evaluate(() => window.__calls);
+        expect(JSON.parse(calls[2].body)).toEqual({ input: { question: '那數學呢？' } });
+    });
+
+    test('閘道說前面的對話失效 → 忘掉記住的問答，問題放回輸入框，下一次不帶', async ({ page }) => {
+        const STALE = '前面的對話已經失效，請把需要的背景寫進問題再送一次。';
+        await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
+        await ask(page, '我喜歡畫畫');
+        await push(page, done('推薦你 **設計學群**。', 'sig-1'));
+        await expect(messages(page)).toHaveCount(3);
+        await page.evaluate((message) => {
+            const realFetch = window.fetch;
+            window.fetch = (url, init) => (String(url).startsWith('https://gateway.example/')
+                ? (window.__calls.push({ url: String(url), body: init.body }),
+                    window.fetch = realFetch,
+                    Promise.resolve(new Response(JSON.stringify({ error: { code: 'invalid_input', field: 'history', message } }),
+                        { status: 400, headers: { 'content-type': 'application/json', 'x-request-id': 'req-2' } })))
+                : realFetch(url, init));
+        }, STALE);
+        await ask(page, '那數學呢？');
+        await expect(aiText(page, 4)).toHaveText(STALE);
+        await expect(page.locator('#chat-input')).toHaveValue('那數學呢？');
+        await page.locator('#chat-submit').click();
+        const calls = await page.evaluate(() => window.__calls);
+        expect(JSON.parse(calls[1].body).input.history).toHaveLength(1);
+        expect(JSON.parse(calls[2].body)).toEqual({ input: { question: '那數學呢？' } });
     });
 
     test('學生的問題與 AI 的回答含 HTML 標籤 → 問題、草稿、最後的回答都當純文字顯示，不產生 img／script，也不執行', async ({ page }) => {
@@ -571,11 +638,11 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
         await expect(button).toHaveAccessibleName('發送');
     });
 
-    // career-chat 每次只送這一題，頁面卻排成對話。placeholder 一打字就消失，說明要寫在輸入框外面。
-    test('輸入框下方寫著每一題分開回答，是輸入框的描述，不在 live region 裡；窄螢幕上也看得到、不超出版面', async ({ page }) => {
+    // 追問時帶前幾題的問答。placeholder 一打字就消失，說明要寫在輸入框外面。
+    test('輸入框下方寫著可以追問、記得幾題，是輸入框的描述，不在 live region 裡；窄螢幕上也看得到、不超出版面', async ({ page }) => {
         const input = page.locator('#chat-input');
         const max = await input.getAttribute('maxlength');
-        const HINT = `每一題都分開回答，AI 看不到前面的問答。想接著問，請把需要的背景寫進同一題，最多 ${max} 字。`;
+        const HINT = `可以接著追問，AI 記得最近 3 題的問答；重新整理頁面就清掉。每題最多 ${max} 字。`;
         await expect(input).toHaveAccessibleDescription(HINT);
         const hint = page.locator(`#${await input.getAttribute('aria-describedby')}`);
         await expect(hint).toHaveText(HINT);
