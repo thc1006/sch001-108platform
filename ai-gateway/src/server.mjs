@@ -37,7 +37,7 @@ import { loadLlmConfig, loadServerConfig, configProblems, FRONTEND_TASK_TIMEOUT_
 import { generate, GenerationError, parseContextOverflow } from './generate.mjs';
 import { UpstreamError } from './upstream.mjs';
 import { SlotGate, ClientLimiter, Breaker, LimitError, clientKey, createProxyMatcher, createSourceMatcher, sourcePrefix } from './limits.mjs';
-import { createCatalog, validateInput, buildMessages, finalizeOutput, inputByteLimit, createCleanStream, tooLongMessage, TaskError } from './tasks.mjs';
+import { createCatalog, validateInput, buildMessages, finalizeOutput, appendCarried, inputByteLimit, createCleanStream, tooLongMessage, TaskError } from './tasks.mjs';
 import { createHistorySigner } from './history.mjs';
 import { createTraditionalStream } from './s2t.mjs';
 import { Usage } from './usage.mjs';
@@ -1089,7 +1089,10 @@ export function createGateway({
             if (task.output.type === 'markdown') {
                 sendDelta(traditional(clean.flush()) + traditional.flush());
             }
-            const output = finalizeOutput(task, generated.content);
+            const answer = finalizeOutput(task, generated.content);
+            // 前面回答附過的專線，這次沒寫到的接在後面
+            const output = appendCarried(task, input, answer);
+            if (output !== answer) sendDelta(output.slice(answer.length));
             const [field] = Object.keys(task.input);
             send('done', {
                 result: output,
