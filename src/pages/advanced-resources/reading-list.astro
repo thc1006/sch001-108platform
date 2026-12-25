@@ -54,6 +54,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         </div>
     </main>
 
+    <script is:inline src="../shared/search-match.js"></script>
     <script is:inline>
         // 書單資料改由同目錄的 reading-list.json 載入（見頁尾的 loadBooks）。
         // 要新增或修改書目，請編輯 reading-list.json，不需要動這支 HTML。
@@ -103,7 +104,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         }
 
         function renderBooks() {
-            const searchTerm = searchInput.value.trim().toLowerCase();
+            const matches = SiteSearch.matcher(searchInput.value);
             const selectedTheme = themeFilter.value;
 
             container.innerHTML = '';
@@ -115,9 +116,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
                 }
 
                 const matchedBooks = (theme.books || []).filter((book) => {
-                    if (!searchTerm) return true;
-                    const corpus = `${book.title || ''} ${book.original_title || ''} ${book.author || ''} ${(book.tags || []).join(' ')}`.toLowerCase();
-                    return corpus.includes(searchTerm);
+                    return matches(`${book.title || ''} ${book.original_title || ''} ${book.author || ''} ${(book.tags || []).join(' ')}`);
                 });
 
                 if (matchedBooks.length === 0) {

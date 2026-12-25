@@ -60,6 +60,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     </p>
   </main>
 
+  <script is:inline src="../shared/search-match.js"></script>
   <script is:inline>
     // 資源資料由同目錄的 open-education.json 載入(見頁尾 loadResources)。
     // 要新增或修改資源,請編輯 open-education.json,不需要動這支頁面。
@@ -100,11 +101,11 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     }
 
     function render() {
-      const term = searchInput.value.trim().toLowerCase();
+      const matches = SiteSearch.matcher(searchInput.value);
       const filtered = resourcesData.filter((r) => {
         const inCategory = activeCategory === 'all' || r.category === activeCategory;
-        const haystack = `${r.name} ${r.org} ${r.description} ${(r.tags || []).join(' ')}`.toLowerCase();
-        return inCategory && (!term || haystack.includes(term));
+        const haystack = `${r.name} ${r.org} ${r.description} ${(r.tags || []).join(' ')}`;
+        return inCategory && matches(haystack);
       });
 
       grid.innerHTML = '';
