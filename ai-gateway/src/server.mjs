@@ -4,7 +4,8 @@
  * 呼叫 WinLab（必要時自動續寫），再用 SSE 把進度與結果串回去。
  *
  * 端點：
- *   POST    /v1/tasks/<id>   body: {"input": {...}}；回應 text/event-stream（見下）
+ *   POST    /v1/tasks/<id>   body: {"input": {...}}；回應 text/event-stream（見下）。有 history 的任務
+ *                            input 可以多帶 history: [{ question, answer, signature }]（tasks.mjs）
  *   OPTIONS /v1/tasks/<id>   CORS 預檢
  *   GET     /healthz         程序活著就 200（liveness）
  *   GET     /readyz          有 key、上游設定合法、沒在關機就 200，否則 503（readiness）
@@ -14,7 +15,8 @@
  *   progress  { phase: queued|started|thinking|writing|continuing|retrying, position?, round?, attempt?, delayMs?, ... }
  *             started 只在排過隊的任務輪到時送一次：之後到第一個 token 之前可能還要等上游一兩分鐘
  *   delta     { text }                    只有文字任務：正文片段（只供即時顯示，以 done.result 為準）
- *   done      { result, rounds, continuations, usage, elapsedMs }
+ *   done      { result, signature?, rounds, continuations, usage, elapsedMs }
+ *             signature 只有 history 任務才有：追問時和問題、result 一起帶回來（history.mjs）
  *   error     { code, message, retryable, retryAfter? }
  * 串流正常會以一個 done 或 error 結束。收不到的情況：用戶端自己離開、用戶端不把資料收走
  * 而被斷線（MAX_PENDING_BYTES、DRAIN_TIMEOUT_MS）、程序被強制結束（第二次 SIGTERM、SIGKILL）、
@@ -36,6 +38,7 @@ import { generate, GenerationError, parseContextOverflow } from './generate.mjs'
 import { UpstreamError } from './upstream.mjs';
 import { SlotGate, ClientLimiter, Breaker, LimitError, clientKey, createProxyMatcher, createSourceMatcher, sourcePrefix } from './limits.mjs';
 import { createCatalog, validateInput, buildMessages, finalizeOutput, inputByteLimit, createCleanStream, tooLongMessage, TaskError } from './tasks.mjs';
+import { createHistorySigner } from './history.mjs';
 import { createTraditionalStream } from './s2t.mjs';
 import { Usage } from './usage.mjs';
 
@@ -61,6 +64,7 @@ const REPEATED_REJECT_INTERVAL_MS = 60_000;
 const ARRIVAL_WINDOW_MS = 60_000;
 // 合法的 body 是 {"input": {"欄位": "字串"}}，只有兩層。JSON.parse 處理深層巢狀很貴
 // （29 萬 bytes 的巢狀陣列約 20ms），先線性掃一次，超過這個深度就不解析
+// history 任務的 input 多一層陣列和每一輪的物件，上限加一層
 const MAX_BODY_DEPTH = 3;
 // Node 檢查 headersTimeout／requestTimeout 的間隔。預設 30 秒，設定的逾時實際上要多等最多
 // 30 秒才生效（2026-10-22 實測：20 秒的標頭期限 30 秒才切、30 秒的 body 期限 60 秒才切）
@@ -487,6 +491,7 @@ export function createGateway({
     const holdWait = () => Math.max(0, Math.ceil((holdUntil - now()) / 1000));
     // 上游卡住時暫停送出新任務（見 limits.mjs 的 Breaker）。log 只有狀態與次數
     const breaker = new Breaker({ now, onChange: (fields) => log(fields.state === 'open' ? 'warn' : 'info', 'BREAKER', fields) });
+    const signer = createHistorySigner(llm.apiKey || '');
     const trustedProxy = createProxyMatcher(cfg.trustedProxies || []);
     const blockedSource = cfg.blockSources?.length ? createSourceMatcher(cfg.blockSources) : () => false;
     // 內部位址（代理、節點）可以原樣進 log；其他位址可能是用戶端，只記雜湊
@@ -908,8 +913,8 @@ export function createGateway({
         } finally {
             read.release();
         }
-        // 合法的 body 只有兩層；深層巢狀先擋下來，不交給 JSON.parse
-        if (exceedsDepth(raw, MAX_BODY_DEPTH)) return reject(400, 'invalid_input', '請求格式不正確');
+        // 合法的 body 只有兩層（history 任務四層）；深層巢狀先擋下來，不交給 JSON.parse
+        if (exceedsDepth(raw, task.history ? MAX_BODY_DEPTH + 1 : MAX_BODY_DEPTH)) return reject(400, 'invalid_input', '請求格式不正確');
         let body;
         try {
             body = JSON.parse(raw);
@@ -919,7 +924,7 @@ export function createGateway({
         if (!isInputEnvelope(body)) return reject(400, 'invalid_input', '請求格式不正確');
         let input;
         try {
-            input = validateInput(task, body.input);
+            input = validateInput(task, body.input, { verify: signer.verify });
         } catch (err) {
             if (err instanceof TaskError) return reject(400, 'invalid_input', err.message, { field: err.field });
             throw err;
@@ -1085,8 +1090,10 @@ export function createGateway({
                 sendDelta(traditional(clean.flush()) + traditional.flush());
             }
             const output = finalizeOutput(task, generated.content);
+            const [field] = Object.keys(task.input);
             send('done', {
                 result: output,
+                signature: task.history ? signer.sign(task.id, input[field], output) : undefined,
                 rounds: generated.rounds,
                 continuations: generated.continuations,
                 usage: generated.usage,
