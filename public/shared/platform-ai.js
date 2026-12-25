@@ -21,7 +21,7 @@
 
     // 版號只寫這一個地方。守衛與匯出各寫一次的話，守衛的數字一旦比匯出的大，
     // 這支腳本就再也不會提早返回，每載入一次覆寫一次全域物件，而那正是它想避免的事。
-    var VERSION = 19;
+    var VERSION = 20;
 
     // 比較是 >=，不是 ===。用 === 的話，同一頁若先載到新版、後又載到一份舊的
     // （快取、第三方嵌入、頁面自己多寫了一行 script），舊的那份會看到版號不等於
@@ -604,9 +604,10 @@
      *                                         （送出後先收到一次 { phase: 'accepted' }）
      * @param {Function} [options.onDelta]     文字任務：收到答案片段時呼叫 (片段, 目前累積的全文)
      * @param {number} [options.timeoutMs]     整體時限，預設 20 分鐘
-     * @returns {Promise<{result, rounds, continuations, usage, elapsedMs, requestId}>}
+     * @returns {Promise<{result, signature, rounds, continuations, usage, elapsedMs, requestId}>}
      *          result：JSON 任務是驗證過的物件，文字任務是完整的答案字串（以這個為準，
-     *          onDelta 累積的只是邊收邊顯示用）
+     *          onDelta 累積的只是邊收邊顯示用）。signature 只有收 input.history 的任務才有，
+     *          追問時和問題、result 一起送回
      *
      * 失敗時丟出：
      *   參數不合法（任務代號、無法序列化成 JSON 的 input）→ TypeError，請求不會送出
@@ -752,6 +753,7 @@
             });
             return {
                 result: outcome.result,
+                signature: outcome.signature,
                 rounds: outcome.rounds,
                 continuations: outcome.continuations,
                 usage: outcome.usage,
