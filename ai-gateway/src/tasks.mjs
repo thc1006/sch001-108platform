@@ -8,9 +8,10 @@
  * 每個任務：
  *   id            網址上的名稱（/v1/tasks/<id>），小寫英數與連字號
  *   input         { 欄位: { label, maxLength } }，全部是字串、全部必填；maxLength 以「字」計
- *   history       選填，只用在單一欄位的文字任務：{ maxTurns, replaces, with }。請求可以多帶
+ *   history       選填，只用在單一欄位的文字任務：{ maxTurns, replaces, with, carry }。請求可以多帶
  *                 input.history: [{ question, answer, signature }]（見 history.mjs）。帶了的話，指令裡的
- *                 replaces 換成 with，前幾輪照順序放在這一題前面
+ *                 replaces 換成 with，前幾輪照順序放在這一題前面。carry 選填：[{ name, number, line }]，
+ *                 前面的回答有 name、這次的回答沒有同時寫出 name 和 number 時，把 line 接在回答後面
  *   output        { type: 'json', schema, check? } 或 { type: 'markdown' }
  *                 JSON 任務的 schema 會整份送給 WinLab 當 response_format（strict）。字串的
  *                 maxLength 在 guided decoding 裡是硬上限：模型寫到上限就被切斷，結果卻仍通過驗證，
@@ -228,7 +229,7 @@ export function defineTask(def) {
         throw new Error(`${def.id}：output.check 只能用在 JSON 任務，而且必須是函式`);
     }
     if (def.history !== undefined) {
-        const { maxTurns, replaces, with: replacement } = def.history;
+        const { maxTurns, replaces, with: replacement, carry = [] } = def.history;
         // 回答要有長度上限，帶回來的歷史才有上限
         if (def.output.type !== 'markdown' || fields.length !== 1 || def.maxOutputChars === undefined || Object.hasOwn(def.input, 'history')) {
             throw new Error(`${def.id}：history 只能用在單一輸入欄位、有 maxOutputChars 的文字任務`);
@@ -236,6 +237,10 @@ export function defineTask(def) {
         if (!Number.isInteger(maxTurns) || maxTurns < 1) throw new Error(`${def.id}：history.maxTurns 要是正整數`);
         if (!replaces || !def.instructions.includes(replaces) || !replacement) {
             throw new Error(`${def.id}：history.replaces 要是 instructions 裡的一段，history.with 要有文字`);
+        }
+        // line 不含 name 和 number 的話，下一題認不出已經附過
+        if (!carry.every(({ name, number, line }) => name && number && line?.includes(name) && line.includes(number))) {
+            throw new Error(`${def.id}：history.carry 的每一項要有 name 和 number，line 要包含兩者`);
         }
     }
     return Object.freeze({ ...def, responseFormat });
@@ -250,6 +255,14 @@ export function createCatalog(defs) {
         map.set(task.id, task);
     }
     return map;
+}
+
+// history.carry：前面的回答附過、output 沒有寫出名稱和號碼的那幾行，接在 output 後面
+export function appendCarried(task, input, output) {
+    const lines = (task.history?.carry ?? [])
+        .filter(({ name, number }) => !(output.includes(name) && output.includes(number)) && input.history?.some((turn) => turn.answer.includes(name)))
+        .map(({ line }) => line);
+    return lines.length ? [output, ...lines].join('\n\n') : output;
 }
 
 /**

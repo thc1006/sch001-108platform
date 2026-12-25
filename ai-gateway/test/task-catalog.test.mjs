@@ -319,19 +319,22 @@ test('career-chat：學群介紹先指到本站的十大學群探索；本站沒
     assert.match(instructions, /^學生想當中小學或幼兒園老師時，說明讀想教科目的學系或師資培育學系（ColleGo! 的教育學群）都可以，要修教育學程（師資職前教育課程）、通過教師資格考試、完成教育實習，才拿得到教師證書。$/m);
 });
 
-test('career-chat：追問帶前 3 輪；指令把「看不到之前的對話」換成追問規則，前面提過自傷、家暴仍附專線', () => {
+test('career-chat：追問帶前 3 輪；指令把「看不到之前的對話」換成追問規則，前面附過的專線接在回答後面', () => {
     const task = catalog.get('career-chat');
     assert.equal(task.history.maxTurns, 3);
     const [system] = buildMessages(task, { question: '那第二個呢？', history: [{ question: '我喜歡畫畫', answer: '推薦你設計學群。' }] });
     assert.doesNotMatch(system.content, /你看不到之前的對話/);
     assert.match(system.content, /^前面的問答是你和這位學生剛才的對話/m);
-    assert.match(system.content, /這一題沒有再提時，照常回答這一題（可以推薦學群），再另起一段加上對應的提醒/);
-    assert.match(system.content, /^- 想傷害自己或不想活：.*1925/m);
-    assert.match(system.content, /^- 被家人或大人打、虐待，或被任何人性侵害、性騷擾：.*113/m);
-    assert.match(system.content, /^- 被同學欺負、排擠或在群組被罵：.*導師或輔導室/m);
-    assert.match(system.content, /不要轉述或評論他前面說過的話/);
-    assert.match(system.content, /不要說不告訴大人也可以/);
+    assert.match(system.content, /這一題沒有再提時，照常回答這一題（可以推薦學群）/);
+    assert.match(system.content, /他沒問的話，不要轉述或評論他前面說過的事/);
+    assert.match(system.content, /前面提過想傷害自己、活著好累、被打、被虐待、被性侵害或性騷擾的學生說不想告訴老師或大人時.*打 1925.*打 113.*不要說不告訴大人也可以/);
     assert.match(system.content, /問醫學系、牙醫系時，不說門檻那一句/);
+    // 補上的那兩行和指令裡寫的號碼一致
+    assert.deepEqual(task.history.carry.map((c) => `${c.name} ${c.number}`), ['安心專線 1925', '保護專線 113']);
+    for (const { name, number, line } of task.history.carry) {
+        assert.ok(line.includes(`${name} ${number}`), line);
+        assert.ok(task.instructions.includes(`${name} ${number}`), name);
+    }
 });
 
 test('career-chat：200 字內，不約學生下次再談，校系規定請學生到校系網頁和甄選會、考分會的校系分則查', () => {

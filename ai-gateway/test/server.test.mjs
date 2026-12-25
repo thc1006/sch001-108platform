@@ -72,7 +72,7 @@ const TASKS = createCatalog([
         output: { type: 'markdown' },
         instructions: '回答問題。只有一題。',
         maxOutputChars: 100,
-        history: { maxTurns: 3, replaces: '只有一題。', with: '接著回答。' },
+        history: { maxTurns: 3, replaces: '只有一題。', with: '接著回答。', carry: [{ name: '專線', number: '1925', line: '可以打專線 1925。' }] },
     },
     {
         id: 'demo-quick',
@@ -2149,6 +2149,48 @@ test('追問：done 附簽章，下一題帶回來就組成多輪訊息；改過
     }
 });
 
+test('追問：前面回答附過的專線，這次沒寫到時接在回答後面；片段接起來等於簽過章的回答', async () => {
+    const g = await startGateway({
+        generate: async (request, hooks) => {
+            const content = request.messages.length > 2 ? '追問的回答' : '先打專線 1925';
+            hooks.onContent(content);
+            return { ...OK_RESULT, content };
+        },
+    });
+    try {
+        const run = async (input) => {
+            const text = await (await post(g.base, 'demo-chat', input)).text();
+            const deltas = [...text.matchAll(/event: delta\ndata: (.*)/g)].map((m) => JSON.parse(m[1]).text).join('');
+            return { ...JSON.parse(/event: done\ndata: (.*)/.exec(text)[1]), deltas };
+        };
+        const turn = ({ result, signature }, question) => ({ question, answer: result, signature });
+        const first = await run({ question: '第一題' });
+        const second = await run({ question: '第二題', history: [turn(first, '第一題')] });
+        assert.equal(second.result, '追問的回答\n\n可以打專線 1925。');
+        assert.equal(second.deltas, second.result);
+        // 第三題只帶第二輪：接上的那一行跟著簽章帶下去
+        const third = await run({ question: '第三題', history: [turn(second, '第二題')] });
+        assert.equal(third.result, second.result);
+    } finally {
+        await g.stop();
+    }
+});
+
+test('追問：換版重啟後，之前簽的回答仍然收', async () => {
+    const before = await startGateway();
+    const after = await startGateway();
+    try {
+        const text = await (await post(before.base, 'demo-chat', { question: '第一題' })).text();
+        const { result, signature } = JSON.parse(/event: done\ndata: (.*)/.exec(text)[1]);
+        const next = await post(after.base, 'demo-chat', { question: '第二題', history: [{ question: '第一題', answer: result, signature }] });
+        assert.equal(next.status, 200);
+        await next.text();
+    } finally {
+        await before.stop();
+        await after.stop();
+    }
+});
+
 // JSON.parse 處理深層巢狀很貴（29 萬 bytes 約 20ms），合法的 body 只有兩層
 test('巢狀超過 3 層的 body 直接 400，不交給 JSON.parse；字串裡的括號不算層數', async () => {
     const gw = await startGateway();
@@ -2164,6 +2206,9 @@ test('巢狀超過 3 層的 body 直接 400，不交給 JSON.parse；字串裡�
         assert.equal(res.status, 400);
         assert.equal((await res.json()).error.code, 'invalid_input');
         assert.equal(parsedLong, 0, '沒有交給 JSON.parse');
+        // 沒有 history 的任務上限是 3 層：第 4 層在深度檢查就擋下，沒有欄位名稱
+        const four = await post(gw.base, 'demo-md', null, { body: '{"input":{"question":"x","context":{"a":[1]}}}' });
+        assert.equal((await four.json()).error.field, undefined);
         const brackets = await post(gw.base, 'demo-json', { topic: '[[[[{{{{"' });
         assert.equal(brackets.status, 200);
         await brackets.text();

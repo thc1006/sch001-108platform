@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-    defineTask, createCatalog, validateInput, buildMessages, finalizeOutput, inputByteLimit,
+    defineTask, createCatalog, validateInput, buildMessages, finalizeOutput, appendCarried, inputByteLimit,
     countChars, createLengthGuard, cleanText, createCleanStream, neutralizeDataMarkers, TaskError, SYSTEM_PROMPT,
 } from '../src/tasks.mjs';
 
@@ -345,6 +345,9 @@ test('defineTask：history 只能用在單一欄位、有 maxOutputChars 的文�
         [{ ...chat, history: { ...chat.history, replaces: '沒有這一句' } }, /replaces/],
         [{ ...chat, history: { ...chat.history, replaces: '' } }, /replaces/],
         [{ ...chat, history: { ...chat.history, with: '' } }, /replaces/],
+        [{ ...chat, history: { ...chat.history, carry: [{ name: '', number: '1', line: '1' }] } }, /carry/],
+        [{ ...chat, history: { ...chat.history, carry: [{ name: '專線', number: '1', line: '專線' }] } }, /carry/],
+        [{ ...chat, history: { ...chat.history, carry: [{ name: '專線', number: '1', line: '打 1' }] } }, /carry/],
     ]) assert.throws(() => defineTask(def), message);
 });
 
@@ -381,6 +384,16 @@ test('validateInput：history 格式不對、太多輪、太長或驗不過，�
     rejected([turn('a', '長'.repeat(241))]);
     rejected([turn('a', 'b')], () => false);
     assert.throws(() => validateInput(chatTask, { question: 'q', history: [turn('a', 'b')] }), { field: 'history' }, '沒給 verify 一律不收');
+});
+
+test('appendCarried：前面附過、這次沒寫出名稱和號碼的才接上，照 carry 的順序', () => {
+    const task = defineTask({ ...chatTask, history: { ...chatTask.history, carry: [{ name: '甲', number: '1', line: '甲 1' }, { name: '乙', number: '2', line: '乙 2' }] } });
+    const input = { history: [{ question: 'q', answer: '有乙' }, { question: 'q', answer: '有甲' }] };
+    assert.equal(appendCarried(task, input, '回答'), '回答\n\n甲 1\n\n乙 2');
+    assert.equal(appendCarried(task, input, '回答寫了甲 1'), '回答寫了甲 1\n\n乙 2');
+    assert.equal(appendCarried(task, input, '只寫甲、只寫 2'), '只寫甲、只寫 2\n\n甲 1\n\n乙 2');
+    assert.equal(appendCarried(task, {}, '回答'), '回答');
+    assert.equal(appendCarried(chatTask, input, '回答'), '回答');
 });
 
 test('validateInput：沒有 history 的任務帶 history 照舊是不認得的欄位', () => {
