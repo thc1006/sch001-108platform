@@ -307,6 +307,18 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
           });
       }
 
+      // 臺和台、全形和半形英數字、大小寫當成同一個字。一個字換一個字，在換過的字串上找到的位置，原字串也能用。
+      // 這兩個要用函式宣告：有快取時 initializeFuse 在這之前就執行
+      function halfWidth(text) {
+        return String(text).replace(/[０-９Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+      }
+      function fold(text) {
+        return halfWidth(text).toLowerCase().replace(/臺/g, '台');
+      }
+      const splitWords = (query) => fold(query).split(/\s+/).filter(Boolean);
+      // 一兩個英數字要整個單字相符，「IR」不算 Girls
+      const wholeWord = (term) => /^[a-z0-9]{1,2}$/.test(term) && new RegExp(`\\b${term}\\b`, 'i');
+
       function initializeFuse(data) {
         searchData = data;
         const fuseOptions = {
@@ -337,39 +349,122 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
           ],
         };
         fuse = new Fuse(searchData, fuseOptions);
-        // fuse 只比對每個欄位開頭約 40 個字。這一個不看位置、只收完整的查詢字串，補後段的命中。
-        exactFuse = new Fuse(searchData, { ...fuseOptions, ignoreLocation: true, threshold: 0 });
+        // fuse 只比對每個欄位開頭約 40 個字。exactFuse 不看位置、只收完整的查詢字串，補後段的命中。
+        // exactFuse 的索引是 fold 過的複本，search() 再把結果換回原本的那一筆。相近比對的 fuse 不換字：
+        // 換了的話，「臺師大」的前 3 筆會被寫「台大」的項目佔走。
+        const folded = searchData.map((item) => {
+          const copy = {};
+          fuseOptions.keys.forEach(({ name }) => {
+            if (item[name]) copy[name] = Array.isArray(item[name]) ? item[name].map(fold) : fold(item[name]);
+          });
+          return copy;
+        });
+        exactFuse = new Fuse(folded, { ...fuseOptions, ignoreLocation: true, threshold: 0 });
         console.log('🔍 搜尋引擎已準備就緒！共 ' + data.length + ' 筆資料');
       }
 
-      // fuse 的前 3 筆不動，多半是標題相符的頁面。接著是含完整查詢字串的，其餘相近的排後面，
-      // 否則超過 20 筆時，相近的會把含這個字串的擠出去。
-      function search(query) {
+      // exactFuse 找完整字串；一兩個英數字只收整個單字相符的
+      function findExact(term) {
         // 超過 32 個字時 Fuse 分段比對，中一段就算，不能當完整字串。
-        const exact = query.length > 32 ? [] : exactFuse.search(query);
+        if (term.length > 32) return [];
+        const word = wholeWord(term);
+        return exactFuse.search(term).map((r) => ({ ...r, whole: !word || r.matches.some((m) => word.test(m.value)) }));
+      }
+
+      // 每個詞都出現的項目（詞可以在不同欄位），分數相加，小的在前
+      function findAllWords(words) {
+        let hits = null;
+        for (const term of words) {
+          const real = findExact(term).filter((r) => r.whole && r.matches.some((m) => stripLabel(m.value).includes(term)));
+          const found = new Map(real.map((r) => [r.refIndex, r]));
+          hits = !hits
+            ? [...found.values()]
+            : hits
+                .filter((r) => found.has(r.refIndex))
+                .map((r) => ({
+                  ...r,
+                  score: r.score + found.get(r.refIndex).score,
+                  matches: r.matches.concat(found.get(r.refIndex).matches),
+                }));
+          if (!hits.length) break;
+        }
+        return hits.sort((a, b) => a.score - b.score);
+      }
+
+      // 換回原本的那一筆，「命中」那行才顯示原本的字
+      function restore(r) {
+        const item = searchData[r.refIndex];
+        const original = (m) => (Array.isArray(item[m.key]) ? item[m.key][m.refIndex] : item[m.key]);
+        return { ...r, item, matches: r.matches.map((m) => ({ ...m, value: original(m) })) };
+      }
+
+      // 分類名稱「國內外競賽資訊」的「資訊」是消息的意思，詞比到這裡不算
+      const stripLabel = (text) => text.replace('國內外競賽資訊', '國內外競賽');
+
+      // 標題含 term。一兩個英數字要整個單字相符
+      function inTitle(r, term, title = stripLabel(fold(searchData[r.refIndex].title))) {
+        const word = wholeWord(term);
+        return word ? word.test(title) : title.includes(term);
+      }
+
+      // fuse 的前 3 筆多半是標題相符的頁面。
+      // 一個詞：前 3 筆排最前，接著是含完整查詢字串的，其餘相近的排後面，否則超過 20 筆時，相近的會把含這個字串
+      // 的擠出去。查詢有「台」「臺」時，標題相符的（兩種寫法都算）再往前排：fuse 只認照打的那一種。
+      // 兩個以上的詞：標題含每個詞的排最前，再來是相近比對裡標題含其中一個詞的、整串或每個詞出現在別處的，其餘
+      // 相近的排最後。沒有詞全有的結果時，照相近比對的順序。
+      function search(query) {
+        const words = [...new Set(splitWords(query))];
+        // 超過 8 個詞多半是貼上的長文，每個詞各比一次會卡住，照一個詞的方式比
+        const several = words.length > 1 && words.length <= 8;
+        const folded = fold(query);
+        const exact = findExact(folded);
         // 含完整字串的改用 exact 的結果，「命中」那行才列得出比到的欄位。
         const exactAt = new Map(exact.map((r) => [r.refIndex, r]));
-        const near = fuse.search(query).map((r) => exactAt.get(r.refIndex) || r);
-        const nearAt = new Set(near.map((r) => r.refIndex));
-        const rest = near.slice(3);
-        // 只有後段命中的：一兩個英數字要整個單字相符（「IR」不算 Girls）；同一個網址先排 3 筆，
-        // 其餘放最後。訪談卡片全連到同一頁，不限的話會佔滿結果。
-        const word = /^[a-z0-9]{1,2}$/i.test(query) && new RegExp(`\\b${query}\\b`, 'i');
+        const near = fuse.search(halfWidth(query)).map((r) => exactAt.get(r.refIndex) || r);
+
+        // take 收下還沒列的
+        const listed = new Set();
+        const take = (results) =>
+          results.filter((r) => r.whole !== false && !listed.has(r.refIndex) && listed.add(r.refIndex));
+        // 同一個網址先排 3 筆，其餘放 back：訪談卡片全連到同一頁，不限的話會佔滿結果。
         const perUrl = {};
-        const front = [];
         const back = [];
-        exact.forEach((r) => {
-          if (nearAt.has(r.refIndex) || (word && !r.matches.some((m) => word.test(m.value)))) return;
-          perUrl[r.item.url] = (perUrl[r.item.url] || 0) + 1;
-          (perUrl[r.item.url] <= 3 ? front : back).push(r);
-        });
+        const capByUrl = (results) =>
+          results.filter((r) => {
+            const url = searchData[r.refIndex].url;
+            perUrl[url] = (perUrl[url] || 0) + 1;
+            if (perUrl[url] <= 3) return true;
+            back.push(r);
+            return false;
+          });
+
+        if (several) {
+          const all = exact.concat(findAllWords(words));
+          const titleHasAll = (r) => words.every((w) => inTitle(r, w));
+          const head = take(near.slice(0, 3).filter(titleHasAll));
+          // 標題就含每個詞的不受 3 筆限制：競賽、書單的每一筆都連到同一頁
+          const titled = take(all.filter(titleHasAll));
+          // 多半是原本就找得到的那幾篇：「設計 大學」的設計學群指南沒寫「大學」。這裡不看標題前面的分區名稱，
+          // 否則查「國內外競賽 管理」時整區競賽都排到兩個詞都有的前面
+          const ownTitle = (r) => fold(searchData[r.refIndex].title).replace(/^[^-]+ - /, '');
+          const partial = take(all.length ? near.filter((r) => words.some((w) => inTitle(r, w, ownTitle(r)))) : near);
+          const others = capByUrl(take(all));
+          return [...head, ...titled, ...partial, ...others, ...back, ...take(near)].map(restore);
+        }
+        const head = near.slice(0, 3);
+        head.forEach((r) => listed.add(r.refIndex));
+        const titled = folded.includes('台') ? take(exact.filter((r) => inTitle(r, folded))) : [];
+        const rest = near.slice(3).filter((r) => !listed.has(r.refIndex));
+        rest.forEach((r) => listed.add(r.refIndex));
+        const deep = capByUrl(take(exact));
         return [
-          ...near.slice(0, 3),
+          ...head,
+          ...titled,
           ...rest.filter((r) => exactAt.has(r.refIndex)),
-          ...front,
+          ...deep,
           ...rest.filter((r) => !exactAt.has(r.refIndex)),
           ...back,
-        ];
+        ].map(restore);
       }
 
       // 選字途中框裡還有注音符號時不搜，免得打出「ㄏ」就搜出 0 筆，並清掉還沒到的計時器；選完（compositionend）再補搜。
@@ -609,12 +704,15 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
 
       // 查詢字串只出現在摘要的 100 字之後時，另外列出那一整句。從中間切開會把「未滿 18 歲」
       // 變成「滿 18 歲」，或漏掉句尾的「已結束」。上一句是問句的話一起取，免得只剩答案。
+      // 兩個以上的詞而內文沒有整串時，取第一個卡片上看不到的詞那一句。
       function quote(item, query) {
-        const q = query.toLowerCase();
         const content = item.content;
-        const at = content.toLowerCase().indexOf(q);
-        const onCard = [item.title, ...item.tags, ...(item.taxonomy || [])].some((v) => v.toLowerCase().includes(q));
-        if (at < 0 || onCard || at + q.length <= 100) return '';
+        const folded = fold(content);
+        const terms = folded.includes(fold(query)) ? [fold(query)] : splitWords(query);
+        const onCard = (q) => [item.title, ...item.tags, ...(item.taxonomy || [])].some((v) => fold(v).includes(q));
+        const q = terms.find((t) => folded.indexOf(t) >= 0 && !onCard(t) && folded.indexOf(t) + t.length > 100);
+        if (!q) return '';
+        const at = folded.indexOf(q);
         const sentenceStart = (i) => {
           while (i > 0 && !'。！？'.includes(content[i - 1])) i--;
           return i;
@@ -626,11 +724,18 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
         return (start ? '...' : '') + content.substring(start, end);
       }
 
+      // 整串和每個詞都標出來，一兩個英數字只標整個單字。「台」同時標「臺」。先切開再跳脫，詞才不會比到 &amp; 這類跳脫碼裡面。
       function highlight(text, query) {
-        if (!query) return escapeHTML(text);
-        const escapedText = escapeHTML(text);
-        const regex = new RegExp(`(${escapeRegExp(query)})`, 'gi');
-        return escapedText.replace(regex, '<mark class="bg-yellow-200 rounded">$1</mark>');
+        const terms = [...new Set([fold(query), ...splitWords(query)])].filter(Boolean).sort((a, b) => b.length - a.length);
+        if (!terms.length) return escapeHTML(text);
+        const pattern = terms
+          .map((t) => escapeRegExp(t).replace(/台/g, '[台臺]'))
+          .map((p, i) => (wholeWord(terms[i]) ? `\\b${p}\\b` : p))
+          .join('|');
+        return String(text || '')
+          .split(new RegExp(`(${pattern})`, 'gi'))
+          .map((part, i) => (i % 2 ? '<mark class="bg-yellow-200 rounded">' + escapeHTML(part) + '</mark>' : escapeHTML(part)))
+          .join('');
       }
 
       function escapeHTML(str) {
