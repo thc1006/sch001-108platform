@@ -243,7 +243,9 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
         await push(page, sse('error', { code: 'busy', message: BUSY, retryable: true, retryAfter: 30 }));
         await expect(aiText(page, 4)).toHaveText(BUSY.replace(/。$/, '（大約 30 秒後可以再試）。'));
         await expect(reset).toBeHidden();
-        await page.clock.runFor(30_000);
+        await page.clock.runFor(29_000);
+        await expect(reset).toBeHidden();
+        await page.clock.runFor(1_000);
         await expect(reset).toBeVisible();
     });
 
