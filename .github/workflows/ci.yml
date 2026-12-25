@@ -302,6 +302,9 @@ jobs:
       - name: Test the career-exploration cluster search
         run: npm run test:career-search
 
+      - name: Test the list-page search matching
+        run: npm run test:search-match
+
       - name: Test the quote-audit matching logic (network half stays manual)
         run: npm run test:quote-audit
 
