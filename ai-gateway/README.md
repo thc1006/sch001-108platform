@@ -14,6 +14,9 @@
 格式與上限都由閘道決定，進度與結果用 SSE 串回去。任務清單在 `src/task-catalog.mjs`，端點與事件
 寫在 `src/server.mjs` 的開頭。
 
+閘道不存對話。可以追問的任務（career-chat），瀏覽器在 `input.history` 帶回前幾輪的問答和 `done`
+給的簽章，簽章驗得過才交給模型。
+
 ## 設定
 
 設定全部來自環境變數，啟動時讀一次。清單與預設值寫在 `src/config.mjs` 的檔頭與
