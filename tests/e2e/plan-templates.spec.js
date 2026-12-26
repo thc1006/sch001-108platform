@@ -90,6 +90,10 @@ for (const title of TEMPLATES) {
                 next = Number(to || from) + 1;
             }
             expect(next).toBe(n + 1);
+            // 每一版排一次回頭看；18 週版空出兩個段考週
+            const rows = await list.locator('li').allTextContents();
+            expect(rows.filter((row) => row.includes('回頭看'))).toHaveLength(1);
+            expect(rows.filter((row) => row.includes('段考週，不排進度'))).toHaveLength(n === 18 ? 2 : 0);
         }
     });
 }
