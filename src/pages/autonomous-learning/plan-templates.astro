@@ -141,7 +141,7 @@ const contrastPlans = [
                 計畫<span class="gradient-text">範本庫</span>
             </h1>
             <p class="text-lg md:text-xl text-gray-600 max-w-2xl mx-auto">
-                先看計畫要寫哪些項目，下載空白進度表，再參考真實的計畫和 4 份範本。也可以請 AI 草擬 8 週的計畫。
+                先看計畫要寫哪些項目，下載空白進度表，再參考真實的計畫和 4 份範本。也可以請 AI 草擬 6、12 或 18 週的計畫。
             </p>
         </section>
 
@@ -193,7 +193,18 @@ const contrastPlans = [
         <!-- AI 草擬學習計畫 -->
         <section class="bg-white p-8 rounded-xl shadow-lg mb-16">
             <h2 class="text-2xl font-bold mb-2">AI 草擬學習計畫</h2>
-            <p class="text-gray-600 mb-6">輸入自主學習主題，AI 會草擬一份 8 週的計畫，列出學習目標、執行方法、每兩週的進度和預期產出。</p>
+            <p class="text-gray-600 mb-6">選週數、輸入自主學習主題，AI 會草擬一份計畫，列出學習目標、執行方法、每兩週的進度和預期產出。</p>
+            <fieldset class="mb-3">
+                <legend class="font-semibold text-gray-700">計畫週數</legend>
+                <div class="flex flex-wrap gap-x-8">
+                    {[6, 12, 18].map((n) => (
+                        <label class="inline-flex items-center gap-2 py-2">
+                            <input type="radio" name="planWeeks" value={n} checked={n === 18} class="h-5 w-5 accent-teal-700">
+                            {n} 週
+                        </label>
+                    ))}
+                </div>
+            </fieldset>
             <div class="flex flex-col sm:flex-row gap-3">
                 <input type="text" id="planInput" maxlength="100" aria-label="你的自主學習主題" class="w-full px-4 py-3 border border-gray-500 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-teal-700" placeholder="例如：分析手搖飲店的行銷策略">
                 <button id="generatePlanBtn" class="w-full sm:w-auto bg-teal-700 text-white font-bold py-3 px-8 rounded-lg hover:bg-teal-800 transition duration-300 flex items-center justify-center space-x-2 flex-shrink-0">
@@ -598,6 +609,8 @@ const contrastPlans = [
             planBtnLabel.textContent = '產生中…';
             planResult.textContent = '';
             announce('');
+            // 按下時選的週數；閘道上一種週數一個任務
+            const weeks = document.querySelector('input[name="planWeeks"]:checked').value;
 
             const controller = new AbortController();
             // mountProgress 也放在 try 裡：PlatformAI 不存在時它會丟錯，按鈕仍要在 finally 恢復。
@@ -609,13 +622,13 @@ const contrastPlans = [
                     // 焦點在這一區（輸入框、按鈕、結果）時按 Esc 等於按取消
                     escapeScope: generatePlanBtn.closest('section'),
                 });
-                const { result } = await PlatformAI.runTask('study-plan', { topic }, {
+                const { result } = await PlatformAI.runTask(`study-plan-${weeks}`, { topic }, {
                     signal: controller.signal,
                     onProgress: progress.update,
                 });
                 progress.finish();
                 displayAIPlan(result);
-                announce(`已產生計畫草案，共 ${(result.weekly_plan || []).length} 項週次進度。`);
+                announce(`已產生 ${weeks} 週的計畫草案，共 ${(result.weekly_plan || []).length} 項週次進度。`);
             } catch (error) {
                 if (progress) progress.finish();
                 const text = typeof PlatformAI === 'undefined' ? FALLBACK_ERROR_TEXT : PlatformAI.describeError(error);
@@ -635,7 +648,7 @@ const contrastPlans = [
             const md = (text) => PlatformAI.renderMarkdown(text, { inline: true });
             const objectivesHtml = (data.learning_objectives || []).map(obj => `<li>${md(obj)}</li>`).join('');
             const methodsHtml = (data.execution_methods || []).map(met => `<li>${md(met)}</li>`).join('');
-            const weeklyPlanHtml = (data.weekly_plan || []).map(week => `<li><b>${md(week.week)}:</b> ${md(week.tasks)}</li>`).join('');
+            const weeklyPlanHtml = (data.weekly_plan || []).map(week => `<li><b>${md(week.week)}：</b>${md(week.tasks)}</li>`).join('');
             const outcomeHtml = (data.expected_outcome || []).map(out => `<li>${md(out)}</li>`).join('');
 
             // 結果在這一區的 h2 底下，小標題用 h3。prose 給 h3 的字比 h4 大、間距也不同，
