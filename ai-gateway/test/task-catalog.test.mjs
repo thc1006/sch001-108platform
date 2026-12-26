@@ -527,8 +527,8 @@ test('star-analysis：suggestion 不提括號和修改範例的寫法', () => {
     assert.match(instructions, /^- analysis：S、T、A、R 四個項目各寫一則 comment（針對該項目的評論，點出優點或缺失）與 suggestion（具體的修改建議），各一到兩句。suggestion 用「你」稱呼學生，直接寫可以補什麼、怎麼改，不提括號和修改範例的寫法$/m);
 });
 
-// 頁面上可以選 6、12、18 週；study-plan（8 週）給快取裡的舊頁面
-const STUDY_PLANS = [['study-plan', 8], ['study-plan-6', 6], ['study-plan-12', 12], ['study-plan-18', 18]];
+// 頁面上可以選的週數
+const STUDY_PLANS = [['study-plan-6', 6], ['study-plan-12', 12], ['study-plan-18', 18]];
 const studyLabels = (weeks) => Array.from({ length: weeks / 2 }, (_, i) => `第 ${2 * i + 1} 到 ${2 * i + 2} 週`);
 const studyPlan = (labels) => ({
     learning_objectives: ['能說明手搖飲店的行銷策略。', '能設計問卷蒐集顧客意見。', '能提出改善建議並上台報告。'],
@@ -604,6 +604,15 @@ test('study-plan：週次要依序排到最後一週，重複或亂序都不收'
 
 // 數量、長度與週次在 schema 和指令各寫一次：guided decoding 照 schema，模型照指令寫內容，兩邊要一致。
 // maxLength 是硬截斷，留到指令長度上限的兩倍以上，模型稍微寫長也不會被切成半句。
+// 多一個或少一個週數，那個選項按下去就是「找不到任務」
+test('study-plan：頁面上的週數選項和閘道的任務一一對應', () => {
+    const page = readFileSync(new URL('../../src/pages/autonomous-learning/plan-templates.astro', import.meta.url), 'utf8');
+    const options = /\{\[([\d, ]+)\]\.map\(\(n\) => \(\s*<label/.exec(page)?.[1].split(',').map(Number);
+    assert.deepEqual(options, STUDY_PLANS.map(([, weeks]) => weeks));
+    assert.ok(page.includes('PlatformAI.runTask(`study-plan-${weeks}`'));
+    assert.deepEqual([...catalog.keys()].filter((id) => id.startsWith('study-plan')), STUDY_PLANS.map(([id]) => id));
+});
+
 test('study-plan：指令寫明週數和每一項的數量與長度，和 schema 一致；maxLength 至少是指令長度上限的兩倍', () => {
     for (const [id, weeks] of STUDY_PLANS) {
         const { instructions, output } = catalog.get(id);

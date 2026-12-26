@@ -317,8 +317,6 @@ export const TASK_DEFINITIONS = [
             },
         },
     },
-    // 頁面改送 study-plan-6、12、18 之前，快取裡的舊頁面還在用
-    studyPlanTask('study-plan', 8),
     studyPlanTask('study-plan-6', 6),
     studyPlanTask('study-plan-12', 12),
     studyPlanTask('study-plan-18', 18),
