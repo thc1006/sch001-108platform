@@ -25,7 +25,7 @@
 自主學習區首頁的 AI 學習啟動包把初步想法聚焦成主題，附探索問題和資源類型。
 
 * [主題靈感產生器](https://thc1006.github.io/sch001-108platform/autonomous-learning/topic-ideas.html)：從學科和研究方法的組合、全球趨勢議題與社會議題範例找研究主題，也可以讓 AI 依興趣關鍵字發想。
-* [計畫範本庫](https://thc1006.github.io/sch001-108platform/autonomous-learning/plan-templates.html)：自主學習計畫的範本。輸入主題，AI 會草擬一份 8 週的計畫。
+* [計畫範本庫](https://thc1006.github.io/sch001-108platform/autonomous-learning/plan-templates.html)：自主學習計畫的範本。選 6、12 或 18 週、輸入主題，AI 會草擬一份計畫。
 * [學習資源地圖](https://thc1006.github.io/sch001-108platform/autonomous-learning/resource-map.html)：線上學習資源的清單。輸入學習主題，AI 會排出學習步驟。
 * [研究方法工具箱](https://thc1006.github.io/sch001-108platform/autonomous-learning/methodology.html)：文獻探討、問卷調查、訪談、個案研究、內容分析和創作實踐六種方法的做法。
 * [公民科技專案](https://thc1006.github.io/sch001-108platform/civic-tech-map/)：8 個台灣公民科技專案公開的資料與工具，每個附一個題目例子和做法。寫下你的興趣或關心的議題，AI 會推薦適合的專案。
