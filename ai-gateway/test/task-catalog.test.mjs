@@ -527,95 +527,108 @@ test('star-analysis：suggestion 不提括號和修改範例的寫法', () => {
     assert.match(instructions, /^- analysis：S、T、A、R 四個項目各寫一則 comment（針對該項目的評論，點出優點或缺失）與 suggestion（具體的修改建議），各一到兩句。suggestion 用「你」稱呼學生，直接寫可以補什麼、怎麼改，不提括號和修改範例的寫法$/m);
 });
 
-test('study-plan：自主學習主題最多 100 字（頁面的輸入框同樣限制 100）', () => {
-    const task = catalog.get('study-plan');
-    assert.equal(validateInput(task, { topic: '飲'.repeat(100) }).topic.length, 100);
-    assert.throws(() => validateInput(task, { topic: '飲'.repeat(101) }), { code: 'invalid_input', field: 'topic' });
+// 頁面上可以選 6、12、18 週；study-plan（8 週）給快取裡的舊頁面
+const STUDY_PLANS = [['study-plan', 8], ['study-plan-6', 6], ['study-plan-12', 12], ['study-plan-18', 18]];
+const studyLabels = (weeks) => Array.from({ length: weeks / 2 }, (_, i) => `第 ${2 * i + 1} 到 ${2 * i + 2} 週`);
+const studyPlan = (labels) => ({
+    learning_objectives: ['能說明手搖飲店的行銷策略。', '能設計問卷蒐集顧客意見。', '能提出改善建議並上台報告。'],
+    execution_methods: ['每週觀察兩家店的促銷活動。', '設計問卷並訪談三位同學。'],
+    weekly_plan: labels.map((week, i) => ({ week, tasks: `任務${i + 1}` })),
+    expected_outcome: ['一份行銷策略分析報告。', '一份五分鐘的簡報。'],
 });
 
-test('study-plan：3 個目標、2～3 個方法與產出、四段週次進度；缺項、多項、空字串、陌生的週次標籤都不收', () => {
-    const task = catalog.get('study-plan');
-    const ok = {
-        learning_objectives: ['能說明手搖飲店的行銷策略。', '能設計問卷蒐集顧客意見。', '能提出改善建議並上台報告。'],
-        execution_methods: ['每週觀察兩家店的促銷活動。', '設計問卷並訪談三位同學。'],
-        weekly_plan: ['Week 1-2', 'Week 3-4', 'Week 5-6', 'Week 7-8'].map((week) => ({ week, tasks: '完成這兩週的任務。' })),
-        expected_outcome: ['一份行銷策略分析報告。', '一份五分鐘的簡報。'],
-    };
-    const three = { ...ok, execution_methods: [...ok.execution_methods, '整理資料並製作比較表。'], expected_outcome: [...ok.expected_outcome, '一張比較表。'] };
-    for (const good of [ok, three]) assert.deepEqual(finalizeOutput(task, JSON.stringify(good)), good);
-
-    const withWeek = (i, item) => ok.weekly_plan.map((w, j) => (j === i ? item : w));
-    const { expected_outcome, ...withoutOutcome } = ok;
-    for (const bad of [
-        { ...ok, learning_objectives: ok.learning_objectives.slice(0, 2) },
-        { ...ok, learning_objectives: [...ok.learning_objectives, '多一個目標。'] },
-        { ...ok, execution_methods: ok.execution_methods.slice(0, 1) },
-        { ...three, execution_methods: [...three.execution_methods, '多一個方法。'] },
-        { ...ok, expected_outcome: ok.expected_outcome.slice(0, 1) },
-        { ...three, expected_outcome: [...three.expected_outcome, '多一項產出。'] },
-        { ...ok, weekly_plan: ok.weekly_plan.slice(0, 3) },
-        { ...ok, weekly_plan: [...ok.weekly_plan, { week: 'Week 7-8', tasks: '多一段。' }] },
-        { ...ok, weekly_plan: withWeek(3, { week: 'Week 9-10', tasks: '完成。' }) },
-        { ...ok, weekly_plan: withWeek(0, { week: '第 1-2 週', tasks: '完成。' }) },
-        { ...ok, weekly_plan: withWeek(0, { week: 'Week 1-2' }) },
-        { ...ok, weekly_plan: withWeek(0, { week: 'Week 1-2', tasks: ' ' }) },
-        { ...ok, weekly_plan: withWeek(0, { week: 'Week 1-2', tasks: '完成。', note: 'x' }) },
-        { ...ok, learning_objectives: ['', ...ok.learning_objectives.slice(1)] },
-        { ...ok, execution_methods: ['', ok.execution_methods[1]] },
-        { ...ok, expected_outcome: [ok.expected_outcome[0], ' '] },
-        withoutOutcome,
-        { ...ok, extra: 'x' },
-    ]) {
-        assert.throws(() => finalizeOutput(task, JSON.stringify(bad)), { code: 'format' });
+test('study-plan：自主學習主題最多 100 字（頁面的輸入框同樣限制 100）', () => {
+    for (const [id] of STUDY_PLANS) {
+        const task = catalog.get(id);
+        assert.equal(validateInput(task, { topic: '飲'.repeat(100) }).topic.length, 100);
+        assert.throws(() => validateInput(task, { topic: '飲'.repeat(101) }), { code: 'invalid_input', field: 'topic' });
     }
 });
 
-// schema 只管每個 week 是四個標籤之一，四個都寫 Week 1-2 也符合；順序由任務的 check 檢查。
-test('study-plan：週次要依序是 Week 1-2、Week 3-4、Week 5-6、Week 7-8，重複或亂序都不收', () => {
-    const task = catalog.get('study-plan');
-    const weeks = ['Week 1-2', 'Week 3-4', 'Week 5-6', 'Week 7-8'];
-    const plan = (labels) => ({
-        learning_objectives: ['能說明手搖飲店的行銷策略。', '能設計問卷蒐集顧客意見。', '能提出改善建議並上台報告。'],
-        execution_methods: ['每週觀察兩家店的促銷活動。', '設計問卷並訪談三位同學。'],
-        weekly_plan: labels.map((week, i) => ({ week, tasks: `任務${i + 1}` })),
-        expected_outcome: ['一份行銷策略分析報告。', '一份五分鐘的簡報。'],
-    });
-    assert.deepEqual(finalizeOutput(task, JSON.stringify(plan(weeks))), plan(weeks));
-    for (const [labels, at] of [
-        [['Week 1-2', 'Week 1-2', 'Week 1-2', 'Week 1-2'], 1],
-        [['Week 3-4', 'Week 1-2', 'Week 5-6', 'Week 7-8'], 0],
-        [['Week 7-8', 'Week 5-6', 'Week 3-4', 'Week 1-2'], 0],
-        [['Week 1-2', 'Week 3-4', 'Week 5-6', 'Week 5-6'], 3],
-    ]) {
-        assert.throws(() => finalizeOutput(task, JSON.stringify(plan(labels))), (err) => {
-            assert.equal(err.code, 'format');
-            assert.equal(err.detail, `$.weekly_plan[${at}].week 應為 ${weeks[at]}`);
-            return true;
-        }, labels.join('、'));
+test('study-plan：3 個目標、2～3 個方法與產出、每兩週一段；缺項、多項、空字串、陌生的週次標籤都不收', () => {
+    for (const [id, weeks] of STUDY_PLANS) {
+        const task = catalog.get(id);
+        const labels = studyLabels(weeks);
+        const ok = studyPlan(labels);
+        const three = { ...ok, execution_methods: [...ok.execution_methods, '整理資料並製作比較表。'], expected_outcome: [...ok.expected_outcome, '一張比較表。'] };
+        for (const good of [ok, three]) assert.deepEqual(finalizeOutput(task, JSON.stringify(good)), good);
+
+        const withWeek = (i, item) => ok.weekly_plan.map((w, j) => (j === i ? item : w));
+        const [first] = labels;
+        const { expected_outcome, ...withoutOutcome } = ok;
+        for (const bad of [
+            { ...ok, learning_objectives: ok.learning_objectives.slice(0, 2) },
+            { ...ok, learning_objectives: [...ok.learning_objectives, '多一個目標。'] },
+            { ...ok, execution_methods: ok.execution_methods.slice(0, 1) },
+            { ...three, execution_methods: [...three.execution_methods, '多一個方法。'] },
+            { ...ok, expected_outcome: ok.expected_outcome.slice(0, 1) },
+            { ...three, expected_outcome: [...three.expected_outcome, '多一項產出。'] },
+            { ...ok, weekly_plan: ok.weekly_plan.slice(0, -1) },
+            { ...ok, weekly_plan: [...ok.weekly_plan, { week: labels.at(-1), tasks: '多一段。' }] },
+            { ...ok, weekly_plan: withWeek(labels.length - 1, { week: `第 ${weeks + 1} 到 ${weeks + 2} 週`, tasks: '完成。' }) },
+            { ...ok, weekly_plan: withWeek(0, { week: 'Week 1-2', tasks: '完成。' }) },
+            { ...ok, weekly_plan: withWeek(0, { week: first }) },
+            { ...ok, weekly_plan: withWeek(0, { week: first, tasks: ' ' }) },
+            { ...ok, weekly_plan: withWeek(0, { week: first, tasks: '完成。', note: 'x' }) },
+            { ...ok, learning_objectives: ['', ...ok.learning_objectives.slice(1)] },
+            { ...ok, execution_methods: ['', ok.execution_methods[1]] },
+            { ...ok, expected_outcome: [ok.expected_outcome[0], ' '] },
+            withoutOutcome,
+            { ...ok, extra: 'x' },
+        ]) {
+            assert.throws(() => finalizeOutput(task, JSON.stringify(bad)), { code: 'format' }, id);
+        }
+    }
+});
+
+// schema 只管每個 week 是列出的標籤之一，全部寫第一段也符合；順序由任務的 check 檢查。
+test('study-plan：週次要依序排到最後一週，重複或亂序都不收', () => {
+    for (const [id, weeks] of STUDY_PLANS) {
+        const task = catalog.get(id);
+        const labels = studyLabels(weeks);
+        assert.deepEqual(finalizeOutput(task, JSON.stringify(studyPlan(labels))), studyPlan(labels));
+        for (const [wrong, at] of [
+            [labels.map(() => labels[0]), 1],
+            [[labels[1], labels[0], ...labels.slice(2)], 0],
+            [[...labels].reverse(), 0],
+            [[...labels.slice(0, -1), labels.at(-2)], labels.length - 1],
+        ]) {
+            assert.throws(() => finalizeOutput(task, JSON.stringify(studyPlan(wrong))), (err) => {
+                assert.equal(err.code, 'format');
+                assert.equal(err.detail, `$.weekly_plan[${at}].week 應為 ${labels[at]}`);
+                return true;
+            }, `${id}：${wrong.join('、')}`);
+        }
     }
 });
 
 // 數量、長度與週次在 schema 和指令各寫一次：guided decoding 照 schema，模型照指令寫內容，兩邊要一致。
 // maxLength 是硬截斷，留到指令長度上限的兩倍以上，模型稍微寫長也不會被切成半句。
-test('study-plan：指令寫明每一項的數量與長度，和 schema 一致；maxLength 至少是指令長度上限的兩倍', () => {
-    const { instructions, output } = catalog.get('study-plan');
-    const { properties } = output.schema;
-    const lines = instructions.split('\n');
-    for (const [name, { minItems, maxItems, items }] of Object.entries(properties)) {
-        const line = lines.find((l) => l.startsWith(`- ${name}：`)) ?? '';
-        const count = minItems === maxItems ? `${minItems} 個` : `${minItems}～${maxItems} 個`;
-        assert.ok(line.includes(count), `${name} 的數量`);
-        const limit = /約 \d+～(\d+) 字/.exec(line);
-        assert.ok(limit, `${name} 的長度`);
-        const { maxLength } = name === 'weekly_plan' ? items.properties.tasks : items;
-        assert.ok(maxLength >= 2 * Number(limit[1]), `${name}：maxLength ${maxLength}，指令上限 ${limit[1]} 字`);
+test('study-plan：指令寫明週數和每一項的數量與長度，和 schema 一致；maxLength 至少是指令長度上限的兩倍', () => {
+    for (const [id, weeks] of STUDY_PLANS) {
+        const { instructions, output } = catalog.get(id);
+        const { properties } = output.schema;
+        const lines = instructions.split('\n');
+        assert.ok(lines[0].includes(`為期 ${weeks} 週`), id);
+        for (const [name, { minItems, maxItems, items }] of Object.entries(properties)) {
+            const line = lines.find((l) => l.startsWith(`- ${name}：`)) ?? '';
+            const count = minItems === maxItems ? `${minItems} 個` : `${minItems}～${maxItems} 個`;
+            assert.ok(line.includes(count), `${id} ${name} 的數量`);
+            const limit = /約 \d+～(\d+) 字/.exec(line);
+            assert.ok(limit, `${id} ${name} 的長度`);
+            const { maxLength } = name === 'weekly_plan' ? items.properties.tasks : items;
+            assert.ok(maxLength >= 2 * Number(limit[1]), `${name}：maxLength ${maxLength}，指令上限 ${limit[1]} 字`);
+        }
+        assert.deepEqual(properties.weekly_plan.items.properties.week.enum, studyLabels(weeks));
+        assert.ok(instructions.includes(`把 ${weeks} 週分成`) && instructions.includes(studyLabels(weeks).join('、')), id);
     }
-    assert.ok(instructions.includes(properties.weekly_plan.items.properties.week.enum.join('、')));
 });
 
 test('study-plan：最後一行寫明做法的條件', () => {
-    const { instructions } = catalog.get('study-plan');
-    assert.equal(instructions.split('\n').at(-1), '做法要讓手邊資源少的學生也做得到：主題本身少不了的用品照常寫，其他用家裡或學校借得到的東西，學生不用另外花錢；只有特定店家、機構才看得到的，寫出改用網路資料的做法。用高中生看得懂的白話，用到專業名詞時順便用幾個字說明。execution_methods 不寫頻率，要重複做的事和次數寫在 weekly_plan 裡。');
+    for (const [id] of STUDY_PLANS) {
+        const { instructions } = catalog.get(id);
+        assert.equal(instructions.split('\n').at(-1), '做法要讓手邊資源少的學生也做得到：主題本身少不了的用品照常寫，其他用家裡或學校借得到的東西，學生不用另外花錢；只有特定店家、機構才看得到的，寫出改用網路資料的做法。用高中生看得懂的白話，用到專業名詞時順便用幾個字說明。execution_methods 不寫頻率，要重複做的事和次數寫在 weekly_plan 裡。');
+    }
 });
 
 test('civic-tech-suggestion：興趣或關心的議題最多 300 字（頁面的輸入框同樣限制 300）；文字任務、不設溫度', () => {

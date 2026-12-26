@@ -47,8 +47,77 @@ const STAR_ITEM = {
     additionalProperties: false,
 };
 
-/** WEEKS 是 study-plan 的四個週次標籤，weekly_plan 的四項依序各用一個。 */
-const WEEKS = ['Week 1-2', 'Week 3-4', 'Week 5-6', 'Week 7-8'];
+// 自主學習 › 計畫範本庫的「AI 草擬學習計畫」（src/pages/autonomous-learning/plan-templates.astro）。
+// 週數決定指令、週次標籤和段數，schema 要在送給 WinLab 前定下來，所以一種週數一個任務。
+// 每兩週一段。week 只能是列出的標籤，模型寫不出「第 3 到 5 週」這種週次；items 只能是單一 schema，
+// 表達不了標籤的順序，由 output.check 檢查。
+// 頁面不知道學生住哪裡、手邊有什麼，所以有最後一行。2026-11-09、11-10 在 qwen3.8-flash-next 上實測：
+// 寫「住家附近」「每週」會被照抄；要每份都寫網路替代時，水溝沒有了試紙和現場觀察；只寫不用花錢時，
+// 水彩改在報紙上練。方法不寫頻率，就不會有方法寫每週、週次只排一段的情形。
+function studyPlanTask(id, weeks) {
+    const labels = Array.from({ length: weeks / 2 }, (_, i) => `第 ${2 * i + 1} 到 ${2 * i + 2} 週`);
+    return {
+        id,
+        input: {
+            topic: { label: '自主學習主題', maxLength: 100 },
+        },
+        instructions: [
+            `請依學生的「自主學習主題」，設計一份為期 ${weeks} 週的自主學習計畫大綱：`,
+            '- learning_objectives：3 個學習目標，每個目標一句話，約 15～40 字',
+            '- execution_methods：2～3 個執行方法，每個方法一句話，寫出具體要做什麼，約 15～50 字',
+            `- weekly_plan：把 ${weeks} 週分成 ${labels.length} 個階段，每個階段兩週，week 依序寫 ${labels.join('、')}；tasks 寫這兩週要完成的具體任務，一到兩句，約 20～60 字`,
+            '- expected_outcome：2～3 個預期產出，每個寫出具體的成品或成果，約 10～40 字',
+            '做法要讓手邊資源少的學生也做得到：主題本身少不了的用品照常寫，其他用家裡或學校借得到的東西，學生不用另外花錢；只有特定店家、機構才看得到的，寫出改用網路資料的做法。用高中生看得懂的白話，用到專業名詞時順便用幾個字說明。execution_methods 不寫頻率，要重複做的事和次數寫在 weekly_plan 裡。',
+        ].join('\n'),
+        output: {
+            type: 'json',
+            schema: {
+                type: 'object',
+                properties: {
+                    learning_objectives: {
+                        type: 'array',
+                        minItems: 3,
+                        maxItems: 3,
+                        items: { type: 'string', minLength: 1, maxLength: 120 },
+                    },
+                    execution_methods: {
+                        type: 'array',
+                        minItems: 2,
+                        maxItems: 3,
+                        items: { type: 'string', minLength: 1, maxLength: 150 },
+                    },
+                    weekly_plan: {
+                        type: 'array',
+                        minItems: labels.length,
+                        maxItems: labels.length,
+                        items: {
+                            type: 'object',
+                            properties: {
+                                week: { type: 'string', enum: labels },
+                                tasks: { type: 'string', minLength: 1, maxLength: 200 },
+                            },
+                            required: ['week', 'tasks'],
+                            additionalProperties: false,
+                        },
+                    },
+                    expected_outcome: {
+                        type: 'array',
+                        minItems: 2,
+                        maxItems: 3,
+                        items: { type: 'string', minLength: 1, maxLength: 120 },
+                    },
+                },
+                required: ['learning_objectives', 'execution_methods', 'weekly_plan', 'expected_outcome'],
+                additionalProperties: false,
+            },
+            // 重複或亂序就整份重寫，不替它改標籤：寫給前兩週的任務，改了標籤也不會變成後面幾週的計畫
+            check: ({ weekly_plan: plan }) => {
+                const at = plan.findIndex((item, i) => item.week !== labels[i]);
+                return at === -1 ? null : `$.weekly_plan[${at}].week 應為 ${labels[at]}`;
+            },
+        },
+    };
+}
 
 // career-chat 只有一題時的最後幾條指令之一；帶了前幾輪問答時換成 CHAT_FOLLOW_UP
 const CHAT_ONE_SHOT = '學生每次只送一個問題，你看不到之前的對話，之後也看不到這次的回答。';
@@ -248,73 +317,11 @@ export const TASK_DEFINITIONS = [
             },
         },
     },
-    {
-        // 自主學習 › 計畫範本庫的「AI 草擬學習計畫」（src/pages/autonomous-learning/plan-templates.astro）。
-        // 頁面只送主題，計畫固定 8 週，和頁面上的範本相同。week 只能是四個標籤之一，模型寫不出
-        // Week 3-5 這種週次；items 只能是單一 schema，表達不了標籤的順序，由 output.check 檢查。
-        // 頁面不知道學生住哪裡、手邊有什麼，所以有最後一行。2026-11-09、11-10 在 qwen3.8-flash-next 上實測：
-        // 寫「住家附近」「每週」會被照抄；要每份都寫網路替代時，水溝沒有了試紙和現場觀察；只寫不用花錢時，
-        // 水彩改在報紙上練。方法不寫頻率，就不會有方法寫每週、週次只排一段的情形。
-        id: 'study-plan',
-        input: {
-            topic: { label: '自主學習主題', maxLength: 100 },
-        },
-        instructions: [
-            '請依學生的「自主學習主題」，設計一份為期 8 週的自主學習計畫大綱：',
-            '- learning_objectives：3 個學習目標，每個目標一句話，約 15～40 字',
-            '- execution_methods：2～3 個執行方法，每個方法一句話，寫出具體要做什麼，約 15～50 字',
-            '- weekly_plan：把 8 週分成 4 個階段，每個階段兩週，week 依序寫 Week 1-2、Week 3-4、Week 5-6、Week 7-8；tasks 寫這兩週要完成的具體任務，一到兩句，約 20～60 字',
-            '- expected_outcome：2～3 個預期產出，每個寫出具體的成品或成果，約 10～40 字',
-            '做法要讓手邊資源少的學生也做得到：主題本身少不了的用品照常寫，其他用家裡或學校借得到的東西，學生不用另外花錢；只有特定店家、機構才看得到的，寫出改用網路資料的做法。用高中生看得懂的白話，用到專業名詞時順便用幾個字說明。execution_methods 不寫頻率，要重複做的事和次數寫在 weekly_plan 裡。',
-        ].join('\n'),
-        output: {
-            type: 'json',
-            schema: {
-                type: 'object',
-                properties: {
-                    learning_objectives: {
-                        type: 'array',
-                        minItems: 3,
-                        maxItems: 3,
-                        items: { type: 'string', minLength: 1, maxLength: 120 },
-                    },
-                    execution_methods: {
-                        type: 'array',
-                        minItems: 2,
-                        maxItems: 3,
-                        items: { type: 'string', minLength: 1, maxLength: 150 },
-                    },
-                    weekly_plan: {
-                        type: 'array',
-                        minItems: 4,
-                        maxItems: 4,
-                        items: {
-                            type: 'object',
-                            properties: {
-                                week: { type: 'string', enum: WEEKS },
-                                tasks: { type: 'string', minLength: 1, maxLength: 200 },
-                            },
-                            required: ['week', 'tasks'],
-                            additionalProperties: false,
-                        },
-                    },
-                    expected_outcome: {
-                        type: 'array',
-                        minItems: 2,
-                        maxItems: 3,
-                        items: { type: 'string', minLength: 1, maxLength: 120 },
-                    },
-                },
-                required: ['learning_objectives', 'execution_methods', 'weekly_plan', 'expected_outcome'],
-                additionalProperties: false,
-            },
-            // 重複或亂序就整份重寫，不替它改標籤：寫給前兩週的任務，改了標籤也不會變成後面幾週的計畫
-            check: ({ weekly_plan: plan }) => {
-                const at = plan.findIndex((item, i) => item.week !== WEEKS[i]);
-                return at === -1 ? null : `$.weekly_plan[${at}].week 應為 ${WEEKS[at]}`;
-            },
-        },
-    },
+    // 頁面改送 study-plan-6、12、18 之前，快取裡的舊頁面還在用
+    studyPlanTask('study-plan', 8),
+    studyPlanTask('study-plan-6', 6),
+    studyPlanTask('study-plan-12', 12),
+    studyPlanTask('study-plan-18', 18),
     {
         // 公民科技地圖的「AI 探索建議」（src/pages/civic-tech-map/index.astro）。
         // 專案名稱用頁面卡片上的 title，名稱、簡介與狀態都照 public/civic-tech-map/projects.json 寫
