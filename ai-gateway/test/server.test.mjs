@@ -3175,28 +3175,28 @@ test('study-plan 的週次重複：generate 不收下，照寫完卻不合格的
         weekly_plan: labels.map((week, i) => ({ week, tasks: `任務${i + 1}` })),
         expected_outcome: ['一份行銷策略分析報告。', '一份五分鐘的簡報。'],
     });
-    const good = plan(['Week 1-2', 'Week 3-4', 'Week 5-6', 'Week 7-8']);
+    const good = plan(['第 1 到 2 週', '第 3 到 4 週', '第 5 到 6 週']);
     const logs = [];
     const upstream = await startFakeUpstream([
-        { content: [JSON.stringify(plan(['Week 1-2', 'Week 1-2', 'Week 1-2', 'Week 1-2']))], finish: 'stop' },
+        { content: [JSON.stringify(plan(['第 1 到 2 週', '第 1 到 2 週', '第 1 到 2 週']))], finish: 'stop' },
         { content: [JSON.stringify(good)], finish: 'stop' },
     ]);
     const gateway = createGateway({
         llm: testConfig(upstream.origin),
         server: serverConfig(),
-        tasks: createCatalog(TASK_DEFINITIONS.filter((def) => def.id === 'study-plan')),
+        tasks: createCatalog(TASK_DEFINITIONS.filter((def) => def.id === 'study-plan-6')),
         log: (level, tag, fields) => logs.push({ tag, fields }),
     });
     await new Promise((resolve) => gateway.server.listen(0, '127.0.0.1', resolve));
     try {
-        const events = await readEvents(await post(`http://127.0.0.1:${gateway.server.address().port}`, 'study-plan', { topic: '手搖飲的行銷' }));
+        const events = await readEvents(await post(`http://127.0.0.1:${gateway.server.address().port}`, 'study-plan-6', { topic: '手搖飲的行銷' }));
         const done = events.find((e) => e.event === 'done');
         assert.deepEqual(done?.data.result, good);
         assert.deepEqual(done.data.continuations, ['rewrite']);
         assert.equal(upstream.requests.length, 2);
         // 重寫用的是 REFORMAT_JSON_PROMPT（寫完卻不合格），不是說被截斷的 REWRITE_JSON_PROMPT
         assert.match(upstream.requests[1].body.messages.at(-1).content, /^你上一則的回覆不是一份符合要求的 JSON/);
-        assert.match(upstream.requests[1].body.messages.at(-1).content, /不合格的地方：\$\.weekly_plan\[1\]\.week 應為 Week 3-4。$/);
+        assert.match(upstream.requests[1].body.messages.at(-1).content, /不合格的地方：\$\.weekly_plan\[1\]\.week 應為 第 3 到 4 週。$/);
         const reject = logs.find((l) => l.tag === 'JSON-REJECT')?.fields;
         assert.deepEqual([reject?.round, reject?.source, reject?.path, reject?.rule], [1, 'check', '$.weekly_plan[1].week', 'check']);
     } finally {
