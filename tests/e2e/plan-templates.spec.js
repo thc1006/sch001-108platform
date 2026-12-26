@@ -1,4 +1,5 @@
-// 計畫範本庫的空白進度表：表格語意、鍵盤展開、複製到剪貼簿，以及可下載的 CSV 和頁上的表格一致。
+// 計畫範本庫：4 份範本的週數切換；空白進度表的表格語意、鍵盤展開、複製到剪貼簿，以及可下載的 CSV
+// 和頁上的表格一致。
 // AI 草擬計畫的部分在 study-plan.spec.js。
 const { test, expect } = require('@playwright/test');
 
@@ -67,4 +68,42 @@ test('三個 CSV 檔的內容和頁上的表格一樣', async ({ page, request }
         expect([...body.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
         expect(body.subarray(3).toString('utf8').trimEnd().split('\n')).toEqual(['每週＿節，合計＿節', ...rows]);
     }
+});
+
+const TEMPLATES = ['我家巷口的手搖飲店，為何能屹立不搖？', '用 Python 打造一個 Discord 訂便當機器人', '重現經典電影場景：模型製作與光影實驗', '探討不同變因對麵包黴菌生長的影響'];
+
+for (const title of TEMPLATES) {
+    test(`範本「${title}」：預設 18 週，改選時只顯示那一份進度，週次從第 1 週連到最後一週`, async ({ page }) => {
+        await page.goto(`${DIR}/plan-templates.html`);
+        await page.getByRole('button', { name: title }).click();
+        const dialog = page.getByRole('dialog');
+        const group = dialog.getByRole('group', { name: '計畫週數' });
+        await expect(group.getByRole('radio', { name: '18 週' })).toBeChecked();
+        for (const n of [18, 6, 12]) {
+            await group.getByRole('radio', { name: `${n} 週` }).check();
+            const list = dialog.locator('ol:visible');
+            await expect(list).toHaveCount(1);
+            let next = 1;
+            for (const label of await list.locator('li > b').allTextContents()) {
+                const [, from, to] = /^第 (\d+)(?: 到 (\d+))? 週：$/.exec(label);
+                expect(Number(from)).toBe(next);
+                next = Number(to || from) + 1;
+            }
+            expect(next).toBe(n + 1);
+        }
+    });
+}
+
+test('範本的週數可以用方向鍵改；切到專家點評再回來，選的週數不變', async ({ page }) => {
+    await page.goto(`${DIR}/plan-templates.html`);
+    await page.getByRole('button', { name: TEMPLATES[0] }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('radio', { name: '18 週' }).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(dialog.getByRole('radio', { name: '12 週' })).toBeChecked();
+    await dialog.getByRole('tab', { name: '專家點評' }).click();
+    await expect(dialog.getByRole('group', { name: '計畫週數' })).toBeHidden();
+    await dialog.getByRole('tab', { name: '計畫內容' }).click();
+    await expect(dialog.getByRole('radio', { name: '12 週' })).toBeChecked();
+    await expect(dialog.locator('ol:visible > li > b').last()).toHaveText('第 12 週：');
 });

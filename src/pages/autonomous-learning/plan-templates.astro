@@ -224,7 +224,8 @@ const contrastPlans = [
 
         <!-- 計畫範本 -->
         <section>
-            <h2 class="text-2xl font-bold text-center mb-8">計畫範本</h2>
+            <h2 class="text-2xl font-bold text-center mb-2">計畫範本</h2>
+            <p class="text-gray-600 text-center mb-8">每份範本都有 6、12、18 週三種進度，打開後可以切換。</p>
             <!-- 分類篩選 -->
             <div class="flex flex-wrap justify-center gap-2 md:gap-4 mb-8 bg-white p-3 rounded-full shadow-sm" role="group" aria-label="依分類篩選">
                 <button class="filter-btn active px-4 py-2 font-semibold text-sm rounded-full transition" data-filter="all" aria-pressed="true">全部</button>
@@ -293,6 +294,15 @@ const contrastPlans = [
     <script is:inline src="../shared/detail-dialog.js"></script>
     <script is:inline src="../shared/platform-ai.js"></script>
     <script is:inline>
+        // 幾份範本的每一版進度共用的句子
+        const CONSENT = '訪談前先跟對方說明要做什麼、資料怎麼用，問對方同不同意錄音。';
+        const BOT_SETUP = '環境建置與 Discord API 初探。成功讓機器人上線並回應訊息。機器人要讀一般訊息，得先在 Developer Portal 開啟 Message Content intent；改用斜線指令就不需要。token 等於機器人的密碼，不要貼進共用的筆記本，也不要推上 GitHub。';
+        const TOOL_SAFETY = '美工刀下面墊切割墊、刀口朝外；熱熔膠的槍嘴和剛擠出的膠很燙，不要用手碰；噴漆到室外或通風的地方噴。';
+        const FILM = '電影分析與資料蒐集。反覆觀看電影、截圖、分析美術設定。截圖放進報告時，寫出片名、年份和出現的時間點。';
+        const MOLD_RECORD = '每日定時拍照、記錄黴菌覆蓋面積。袋子全程封好不要打開，觀察完連袋子一起丟掉。對黴菌過敏或有氣喘的人，換一個題目。';
+        const EXAM = '段考週，不排進度。';
+        const EXAM_FIRST = '段考週，不排進度。段考在哪幾週照你學校的行事曆調整。';
+
         const staticTemplates = [
             {
                 id: 'social-science',
@@ -300,21 +310,41 @@ const contrastPlans = [
                 category: '社會科學',
                 type: '研究導向',
                 tags: ['市場調查', '數據分析', '消費者行為'],
-                plan_html: `
-                    <h4 class="font-bold text-lg mb-2">學習目標</h4>
-                    <ul class="list-disc list-inside mb-4 text-gray-700">
-                        <li>學習市場調查的基本方法（問卷設計、訪談）。</li>
-                        <li>運用Google表單與試算表進行初步的數據分析。</li>
-                        <li>分析消費者行為，並提出該店成功的可能原因。</li>
-                    </ul>
-                    <h4 class="font-bold text-lg mb-2">週次進度</h4>
-                    <ol class="list-decimal list-inside space-y-2 text-gray-700">
-                        <li><b>Week 1-2:</b> 文獻探討與問題定義。閱讀相關文章、確立研究範圍。</li>
-                        <li><b>Week 3-4:</b> 研究方法設計。設計問卷初稿、規劃訪談大綱。問卷不收姓名和學號。</li>
-                        <li><b>Week 5-6:</b> 實地研究與資料蒐集。發放問卷、進行訪談。訪談前先跟對方說明要做什麼、資料怎麼用，問對方同不同意錄音。</li>
-                        <li><b>Week 7-8:</b> 資料分析與報告撰寫。整理數據、撰寫結論與反思。</li>
-                    </ol>
-                `,
+                goals: [
+                    '學習市場調查的基本方法（問卷設計、訪談）。',
+                    '運用Google表單與試算表進行初步的數據分析。',
+                    '分析消費者行為，並提出該店成功的可能原因。',
+                ],
+                schedules: {
+                    6: [
+                        ['第 1 週', '文獻探討與問題定義。閱讀相關文章、確立研究範圍。'],
+                        ['第 2 週', '研究方法設計。設計問卷初稿、規劃訪談大綱，想好店家不接受訪談時怎麼做。問卷不收姓名和學號。'],
+                        ['第 3 到 4 週', '實地研究與資料蒐集。發放問卷、進行訪談。' + CONSENT + '第 3 週結束時回頭看回收了幾份、哪裡要改。'],
+                        ['第 5 週', '資料分析。整理數據、製作圖表。'],
+                        ['第 6 週', '撰寫結論與反思。'],
+                    ],
+                    12: [
+                        ['第 1 到 2 週', '文獻探討與問題定義。閱讀相關文章、確立研究範圍。'],
+                        ['第 3 到 4 週', '研究方法設計。設計問卷初稿、規劃訪談大綱，想好店家不接受訪談時怎麼做。問卷不收姓名和學號。'],
+                        ['第 5 週', '試填。請幾位同學填問卷，改掉看不懂的題目。'],
+                        ['第 6 週', '回頭看。寫下研究範圍和方法改了什麼、為什麼改。'],
+                        ['第 7 到 9 週', '實地研究與資料蒐集。發放問卷、進行訪談。' + CONSENT],
+                        ['第 10 到 11 週', '資料分析。整理數據、製作圖表。'],
+                        ['第 12 週', '撰寫結論與反思。'],
+                    ],
+                    18: [
+                        ['第 1 到 3 週', '文獻探討與問題定義。閱讀相關文章，到店外觀察人潮和尖峰時間，確立研究範圍。'],
+                        ['第 4 到 5 週', '研究方法設計。設計問卷初稿、規劃訪談大綱，想好店家不接受訪談時怎麼做。問卷不收姓名和學號。'],
+                        ['第 6 週', '試填。請幾位同學填問卷，改掉看不懂的題目。'],
+                        ['第 7 週', EXAM_FIRST],
+                        ['第 8 週', '發放問卷、邀請訪談對象。'],
+                        ['第 9 週', '回頭看。寫下回收情況，以及研究範圍和方法改了什麼、為什麼改。'],
+                        ['第 10 到 13 週', '實地研究與資料蒐集。繼續收問卷、進行訪談。' + CONSENT],
+                        ['第 14 週', EXAM],
+                        ['第 15 到 16 週', '資料分析。整理數據、製作圖表。'],
+                        ['第 17 到 18 週', '撰寫結論與反思。'],
+                    ],
+                },
                 commentary_html: `
                     <h4 class="font-bold text-lg mb-2">優點分析</h4>
                     <ul class="list-disc list-inside space-y-2 text-gray-700">
@@ -333,22 +363,42 @@ const contrastPlans = [
                 category: '資訊科技',
                 type: '專案導向',
                 tags: ['Python', 'API串接', '問題解決'],
-                plan_html: `
-                    <h4 class="font-bold text-lg mb-2">學習目標</h4>
-                    <ul class="list-disc list-inside mb-4 text-gray-700">
-                        <li>掌握 Python 基礎語法與函數。</li>
-                        <li>學習如何使用 Discord API 建立機器人。</li>
-                        <li>實現菜單讀取、下單統計、自動提醒等核心功能。</li>
-                    </ul>
-                    <h4 class="font-bold text-lg mb-2">週次進度</h4>
-                    <ol class="list-decimal list-inside space-y-2 text-gray-700">
-                        <li><b>Week 1-2:</b> Python 基礎語法學習。完成線上入門課程。</li>
-                        <li><b>Week 3:</b> 環境建置與 Discord API 初探。成功讓機器人上線並回應訊息。機器人要讀一般訊息，得先在 Developer Portal 開啟 Message Content intent；改用斜線指令就不需要。token 等於機器人的密碼，不要貼進共用的筆記本，也不要推上 GitHub。</li>
-                        <li><b>Week 4-5:</b> 核心功能開發（一）。實現菜單指令、下單功能。</li>
-                        <li><b>Week 6-7:</b> 核心功能開發（二）。實現訂單統計、錯誤處理。</li>
-                        <li><b>Week 8:</b> 測試、除錯與成果報告撰寫。</li>
-                    </ol>
-                `,
+                goals: [
+                    '掌握 Python 基礎語法與函數。',
+                    '學習如何使用 Discord API 建立機器人。',
+                    '實現菜單讀取、下單統計、自動提醒等核心功能。',
+                ],
+                schedules: {
+                    6: [
+                        ['第 1 到 2 週', 'Python 基礎語法學習。完成線上入門課程。'],
+                        ['第 3 週', BOT_SETUP + '回頭看功能清單，做不完的先刪。'],
+                        ['第 4 週', '核心功能開發（一）。實現菜單指令、下單功能。'],
+                        ['第 5 週', '核心功能開發（二）。實現訂單統計、自動提醒、錯誤處理。'],
+                        ['第 6 週', '測試、除錯與成果報告撰寫。'],
+                    ],
+                    12: [
+                        ['第 1 到 3 週', 'Python 基礎語法學習。完成線上入門課程。'],
+                        ['第 4 到 5 週', BOT_SETUP],
+                        ['第 6 週', '回頭看功能清單，寫下哪些照做、哪些刪掉、為什麼。'],
+                        ['第 7 到 8 週', '核心功能開發（一）。實現菜單指令、下單功能。'],
+                        ['第 9 到 10 週', '核心功能開發（二）。實現訂單統計、自動提醒、錯誤處理。'],
+                        ['第 11 週', '請同學試用，照回饋修改。'],
+                        ['第 12 週', '成果報告撰寫。'],
+                    ],
+                    18: [
+                        ['第 1 到 4 週', 'Python 基礎語法學習。完成線上入門課程，每週寫一支小程式。'],
+                        ['第 5 到 6 週', BOT_SETUP],
+                        ['第 7 週', EXAM_FIRST],
+                        ['第 8 週', '實現菜單指令。'],
+                        ['第 9 週', '回頭看功能清單，寫下哪些照做、哪些刪掉、為什麼。'],
+                        ['第 10 到 11 週', '實現下單功能。'],
+                        ['第 12 到 13 週', '實現訂單統計、自動提醒。'],
+                        ['第 14 週', EXAM],
+                        ['第 15 週', '錯誤處理，例如打錯品項、重複下單。'],
+                        ['第 16 週', '請同學試用，照回饋修改。'],
+                        ['第 17 到 18 週', '整理程式碼、撰寫成果報告。'],
+                    ],
+                },
                 commentary_html: `
                      <h4 class="font-bold text-lg mb-2">優點分析</h4>
                     <ul class="list-disc list-inside space-y-2 text-gray-700">
@@ -367,22 +417,41 @@ const contrastPlans = [
                 category: '藝術設計',
                 type: '創作導向',
                 tags: ['模型製作', '攝影', '美學分析'],
-                plan_html: `
-                     <h4 class="font-bold text-lg mb-2">學習目標</h4>
-                    <ul class="list-disc list-inside mb-4 text-gray-700">
-                        <li>分析 1982 年的電影《銀翼殺手》的視覺風格與美學。</li>
-                        <li>學習使用廢棄材料製作場景模型。</li>
-                        <li>實驗不同光源與拍攝角度，重現電影中的氛圍。</li>
-                    </ul>
-                    <h4 class="font-bold text-lg mb-2">週次進度</h4>
-                    <ol class="list-decimal list-inside space-y-2 text-gray-700">
-                        <li><b>Week 1:</b> 電影分析與資料蒐集。反覆觀看電影、截圖、分析美術設定。截圖放進報告時，寫出片名、年份和出現的時間點。</li>
-                        <li><b>Week 2-3:</b> 設計與草圖。繪製模型設計圖、規劃材料清單。</li>
-                        <li><b>Week 4-6:</b> 模型本體製作。美工刀下面墊切割墊、刀口朝外；熱熔膠的槍嘴和剛擠出的膠很燙，不要用手碰；噴漆到室外或通風的地方噴。</li>
-                        <li><b>Week 7:</b> 光影實驗與攝影。嘗試不同打光方式，拍攝成品。</li>
-                        <li><b>Week 8:</b> 成果整理與反思。撰寫創作理念與過程紀錄。</li>
-                    </ol>
-                `,
+                goals: [
+                    '分析 1982 年的電影《銀翼殺手》的視覺風格與美學。',
+                    '學習使用廢棄材料製作場景模型。',
+                    '實驗不同光源與拍攝角度，重現電影中的氛圍。',
+                ],
+                schedules: {
+                    6: [
+                        ['第 1 週', FILM],
+                        ['第 2 週', '設計與草圖。繪製模型設計圖、規劃材料清單。'],
+                        ['第 3 到 4 週', '模型本體製作。' + TOOL_SAFETY + '第 3 週結束時回頭看進度，做不完就縮小場景。'],
+                        ['第 5 週', '光影實驗與攝影。嘗試不同打光方式，拍攝成品。'],
+                        ['第 6 週', '成果整理與反思。撰寫創作理念與過程紀錄。'],
+                    ],
+                    12: [
+                        ['第 1 到 2 週', FILM],
+                        ['第 3 週', '設計與草圖。繪製模型設計圖、規劃材料清單。'],
+                        ['第 4 到 5 週', '蒐集廢棄材料，先做一小塊試作。' + TOOL_SAFETY],
+                        ['第 6 週', '回頭看。照試作結果修改設計圖和材料清單，寫下為什麼改。'],
+                        ['第 7 到 9 週', '模型本體製作。' + TOOL_SAFETY],
+                        ['第 10 到 11 週', '光影實驗與攝影。嘗試不同打光方式，拍攝成品。'],
+                        ['第 12 週', '成果整理與反思。撰寫創作理念與過程紀錄。'],
+                    ],
+                    18: [
+                        ['第 1 到 3 週', FILM],
+                        ['第 4 到 5 週', '設計與草圖。繪製模型設計圖、規劃材料清單。'],
+                        ['第 6 週', '蒐集廢棄材料，先做一小塊試作。' + TOOL_SAFETY],
+                        ['第 7 週', EXAM_FIRST],
+                        ['第 8 週', '照試作結果做場景的主結構。' + TOOL_SAFETY],
+                        ['第 9 週', '回頭看。寫下做到哪裡、設計改了什麼、為什麼改。'],
+                        ['第 10 到 13 週', '模型本體製作。' + TOOL_SAFETY],
+                        ['第 14 週', EXAM],
+                        ['第 15 到 16 週', '光影實驗與攝影。嘗試不同打光方式，拍攝成品。'],
+                        ['第 17 到 18 週', '成果整理與反思。撰寫創作理念與過程紀錄。'],
+                    ],
+                },
                 commentary_html: `
                     <h4 class="font-bold text-lg mb-2">優點分析</h4>
                     <ul class="list-disc list-inside space-y-2 text-gray-700">
@@ -399,22 +468,41 @@ const contrastPlans = [
                 category: '自然科學',
                 type: '實驗導向',
                 tags: ['生物', '實驗設計', '變因控制'],
-                plan_html: `
-                     <h4 class="font-bold text-lg mb-2">學習目標</h4>
-                    <ul class="list-disc list-inside mb-4 text-gray-700">
-                        <li>學習如何設計一個有對照組、控制變因的科學實驗。</li>
-                        <li>練習系統性地觀察、記錄實驗數據。</li>
-                        <li>從實驗結果中歸納出結論，並分析可能的誤差。</li>
-                    </ul>
-                    <h4 class="font-bold text-lg mb-2">週次進度</h4>
-                    <ol class="list-decimal list-inside space-y-2 text-gray-700">
-                        <li><b>Week 1:</b> 文獻探討與假設建立。研究黴菌生長條件，提出假設。</li>
-                        <li><b>Week 2:</b> 實驗設計。確定操作變因（如：溫度、濕度、光照）與應變變因。</li>
-                        <li><b>Week 3-5:</b> 進行實驗與數據記錄。每日定時拍照、記錄黴菌覆蓋面積。袋子全程封好不要打開，觀察完連袋子一起丟掉。對黴菌過敏或有氣喘的人，換一個題目。</li>
-                        <li><b>Week 6:</b> 數據整理與分析。將數據製成圖表。</li>
-                        <li><b>Week 7-8:</b> 撰寫實驗報告，包含結論、討論與檢討。</li>
-                    </ol>
-                `,
+                goals: [
+                    '學習如何設計一個有對照組、控制變因的科學實驗。',
+                    '練習系統性地觀察、記錄實驗數據。',
+                    '從實驗結果中歸納出結論，並分析可能的誤差。',
+                ],
+                schedules: {
+                    6: [
+                        ['第 1 週', '文獻探討與假設建立。研究黴菌生長條件，提出假設。'],
+                        ['第 2 週', '實驗設計。確定操作變因（如：溫度、濕度、光照）與應變變因。'],
+                        ['第 3 到 4 週', '進行實驗與數據記錄。' + MOLD_RECORD + '第 3 週結束時回頭看紀錄方式要不要調整。'],
+                        ['第 5 週', '數據整理與分析。將數據製成圖表。'],
+                        ['第 6 週', '撰寫實驗報告，包含結論、討論與檢討。'],
+                    ],
+                    12: [
+                        ['第 1 到 2 週', '文獻探討與假設建立。研究黴菌生長條件，提出假設。'],
+                        ['第 3 週', '實驗設計。確定操作變因（如：溫度、濕度、光照）與應變變因。'],
+                        ['第 4 到 5 週', '第一輪實驗與數據記錄。' + MOLD_RECORD],
+                        ['第 6 週', '回頭看。找出哪些變因沒控制好，修改實驗設計。'],
+                        ['第 7 到 8 週', '第二輪實驗，看結果和第一輪是否一致。' + MOLD_RECORD],
+                        ['第 9 到 10 週', '數據整理與分析。將數據製成圖表。'],
+                        ['第 11 到 12 週', '撰寫實驗報告，包含結論、討論與檢討。'],
+                    ],
+                    18: [
+                        ['第 1 到 3 週', '文獻探討與假設建立。研究黴菌生長條件，提出假設。'],
+                        ['第 4 到 6 週', '實驗設計。確定操作變因（如：溫度、濕度、光照）與應變變因，列出材料。'],
+                        ['第 7 週', EXAM_FIRST],
+                        ['第 8 到 9 週', '第一輪實驗與數據記錄。' + MOLD_RECORD],
+                        ['第 10 週', '回頭看。找出哪些變因沒控制好，修改實驗設計。'],
+                        ['第 11 到 12 週', '第二輪實驗，看結果和第一輪是否一致。' + MOLD_RECORD],
+                        ['第 13 週', '整理兩輪的照片和紀錄。'],
+                        ['第 14 週', EXAM],
+                        ['第 15 到 16 週', '數據分析。將數據製成圖表，比較兩輪的差異。'],
+                        ['第 17 到 18 週', '撰寫實驗報告，包含結論、討論與檢討。'],
+                    ],
+                },
                 commentary_html: `
                     <h4 class="font-bold text-lg mb-2">優點分析</h4>
                     <ul class="list-disc list-inside space-y-2 text-gray-700">
@@ -477,6 +565,37 @@ const contrastPlans = [
             shownCount = filteredTemplates.length;
         }
 
+        const WEEK_OPTIONS = [6, 12, 18];
+        const DEFAULT_WEEKS = 18;
+
+        // 「計畫內容」分頁：學習目標三版相同，進度照選的週數顯示其中一份
+        function planPanel(template) {
+            const goals = template.goals.map((goal) => `<li>${escapeHtml(goal)}</li>`).join('');
+            const radios = WEEK_OPTIONS.map((n) => `
+                <label class="inline-flex items-center gap-2 py-2">
+                    <input type="radio" name="templateWeeks" value="${n}" ${n === DEFAULT_WEEKS ? 'checked' : ''} class="h-5 w-5 accent-teal-700">
+                    ${n} 週
+                </label>`).join('');
+            const schedules = WEEK_OPTIONS.map((n) => `
+                <ol data-weeks="${n}" class="list-decimal list-inside space-y-2 text-gray-700${n === DEFAULT_WEEKS ? '' : ' hidden'}">
+                    ${template.schedules[n].map(([label, text]) => `<li><b>${escapeHtml(label)}：</b>${escapeHtml(text)}</li>`).join('')}
+                </ol>`).join('');
+            return `
+                <h4 class="font-bold text-lg mb-2">學習目標</h4>
+                <ul class="list-disc list-inside mb-4 text-gray-700">${goals}</ul>
+                <fieldset class="not-prose mb-3">
+                    <legend class="font-semibold text-gray-700">計畫週數</legend>
+                    <div class="flex flex-wrap gap-x-8">${radios}</div>
+                </fieldset>
+                <h4 class="font-bold text-lg mb-2">週次進度</h4>${schedules}
+            `;
+        }
+
+        modal.addEventListener('change', (e) => {
+            if (e.target.name !== 'templateWeeks') return;
+            modal.querySelectorAll('ol[data-weeks]').forEach((list) => list.classList.toggle('hidden', list.dataset.weeks !== e.target.value));
+        });
+
         function showTemplateModal(id, opener) {
             const template = staticTemplates.find(t => t.id === id);
             if (!template) return;
@@ -496,7 +615,7 @@ const contrastPlans = [
                     </nav>
                 </div>
                 <div class="p-6 overflow-y-auto flex-grow prose max-w-none">
-                    <div id="panel-plan_html" role="tabpanel" aria-labelledby="tab-plan_html" tabindex="0" class="tab-content-plan_html">${template.plan_html}</div>
+                    <div id="panel-plan_html" role="tabpanel" aria-labelledby="tab-plan_html" tabindex="0" class="tab-content-plan_html">${planPanel(template)}</div>
                     <div id="panel-commentary_html" role="tabpanel" aria-labelledby="tab-commentary_html" tabindex="0" class="tab-content-commentary_html hidden">${template.commentary_html}</div>
                 </div>
             `;
