@@ -8,7 +8,7 @@ const { sse, XSS_IMG, XSS_SCRIPT, stubBuiltInGateway, installFakeGateway, outsid
 const BASE = process.env.SITE_BASE_URL || 'http://localhost:8001';
 const PAGE = `${BASE}/sch001-108platform/autonomous-learning/plan-templates.html`;
 
-const ACCEPTED = sse('accepted', { requestId: 'req-1', task: 'study-plan' });
+const ACCEPTED = sse('accepted', { requestId: 'req-1', task: 'study-plan-18' });
 const THINKING = sse('progress', { phase: 'thinking', round: 1 });
 const done = (result) => sse('done', { result, rounds: 1, continuations: [], usage: {}, elapsedMs: 1000 });
 
@@ -19,10 +19,9 @@ const RESULT = {
     learning_objectives: ['能說明手搖飲店常用的行銷策略。', '能用問卷與訪談蒐集顧客意見。', '能提出改善建議並上台報告。'],
     execution_methods: ['每週觀察兩家店的價格、菜單與促銷活動。', '設計問卷並訪談三位同學。'],
     weekly_plan: [
-        { week: 'Week 1-2', tasks: '選定觀察的店家，設計訪察表。' },
-        { week: 'Week 3-4', tasks: '發放問卷、訪談店員。' },
-        { week: 'Week 5-6', tasks: '用 SWOT 整理資料，製作比較表。' },
-        { week: 'Week 7-8', tasks: '撰寫報告並準備簡報。' },
+        { week: '第 1 到 2 週', tasks: '選定觀察的店家，設計訪察表。' },
+        { week: '第 3 到 4 週', tasks: '發放問卷、訪談店員。' },
+        { week: '第 5 到 6 週', tasks: '用 SWOT 整理資料，撰寫報告並準備簡報。' },
     ],
     expected_outcome: ['一份行銷策略分析報告。', '一份五分鐘的簡報。'],
 };
@@ -53,7 +52,7 @@ async function expectPlan(page, plan) {
     await expect(result.locator('h3')).toHaveText(['學習目標', '執行方法', '週次進度', '預期產出']);
     await expect(result.locator('h3:has-text("學習目標") + ul > li')).toHaveText(plan.learning_objectives);
     await expect(result.locator('h3:has-text("執行方法") + ul > li')).toHaveText(plan.execution_methods);
-    await expect(result.locator('h3:has-text("週次進度") + ol > li')).toHaveText(plan.weekly_plan.map(({ week, tasks }) => `${week}: ${tasks}`));
+    await expect(result.locator('h3:has-text("週次進度") + ol > li')).toHaveText(plan.weekly_plan.map(({ week, tasks }) => `${week}：${tasks}`));
     await expect(result.locator('h3:has-text("預期產出") + ul > li')).toHaveText(plan.expected_outcome);
 }
 
@@ -63,7 +62,7 @@ test.describe('計畫範本庫：AI 草擬學習計畫（study-plan 任務）', 
         await stubBuiltInGateway(page);
     });
 
-    test('送出主題 → 顯示學習目標、執行方法、四段週次進度與預期產出；按鈕恢復原狀', async ({ page }) => {
+    test('送出主題 → 顯示學習目標、執行方法、週次進度與預期產出；按鈕恢復原狀', async ({ page }) => {
         await installFakeGateway(page, { chunks: [ACCEPTED, THINKING, done(RESULT)] });
         await page.fill('#planInput', '  分析手搖飲店的行銷策略  ');
         await page.click('#generatePlanBtn');
@@ -73,7 +72,7 @@ test.describe('計畫範本庫：AI 草擬學習計畫（study-plan 任務）', 
 
         const calls = await page.evaluate(() => window.__calls);
         expect(calls).toHaveLength(1);
-        expect(calls[0].url).toBe('https://gateway.example/v1/tasks/study-plan');
+        expect(calls[0].url).toBe('https://gateway.example/v1/tasks/study-plan-18');
         expect(JSON.parse(calls[0].body)).toEqual({ input: { topic: '分析手搖飲店的行銷策略' } });
 
         const button = page.locator('#generatePlanBtn');
@@ -81,6 +80,31 @@ test.describe('計畫範本庫：AI 草擬學習計畫（study-plan 任務）', 
         await expect(button).not.toHaveClass(/\bai-busy\b/);
         await expect(button).toHaveText('產生計畫草案');
         await expect(button.locator('svg')).toHaveCount(1);
+    });
+
+    test('週數預設 18 週；用鍵盤改成 12 週 → 送 study-plan-12，唸出的摘要寫 12 週', async ({ page }) => {
+        const group = page.getByRole('group', { name: '計畫週數' });
+        await expect(group.getByRole('radio')).toHaveCount(3);
+        await expect(group.getByRole('radio', { name: '18 週' })).toBeChecked();
+        await installFakeGateway(page, { chunks: [ACCEPTED, done(RESULT)] });
+        await group.getByRole('radio', { name: '18 週' }).focus();
+        await page.keyboard.press('ArrowLeft');
+        await expect(group.getByRole('radio', { name: '12 週' })).toBeChecked();
+        await page.fill('#planInput', '手搖飲');
+        await page.click('#generatePlanBtn');
+        await expect(page.locator('#planStatus')).toHaveText('已產生 12 週的計畫草案，共 3 項週次進度。');
+        expect(await page.evaluate(() => window.__calls.map((c) => c.url))).toEqual(['https://gateway.example/v1/tasks/study-plan-12']);
+    });
+
+    test('等待時改選週數 → 摘要仍寫送出時的週數', async ({ page }) => {
+        await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
+        await page.getByRole('radio', { name: '6 週' }).check();
+        await page.fill('#planInput', '手搖飲');
+        await page.click('#generatePlanBtn');
+        await page.getByRole('radio', { name: '12 週' }).check();
+        await page.evaluate((chunk) => window.__stream.push(chunk), done(RESULT));
+        await expect(page.locator('#planStatus')).toHaveText('已產生 6 週的計畫草案，共 3 項週次進度。');
+        expect(await page.evaluate(() => window.__calls.map((c) => c.url))).toEqual(['https://gateway.example/v1/tasks/study-plan-6']);
     });
 
     test('以「1. 」開頭的項目照原樣顯示，不變成只有一項的清單；- 換成「• 」', async ({ page }) => {
@@ -264,7 +288,7 @@ test.describe('計畫範本庫：AI 草擬學習計畫（study-plan 任務）', 
         await page.fill('#planInput', '手搖飲');
         await page.click('#generatePlanBtn');
         await expect(result).toContainText(RESULT.expected_outcome[1]);
-        await expect(status).toHaveText('已產生計畫草案，共 4 項週次進度。');
+        await expect(status).toHaveText('已產生 18 週的計畫草案，共 3 項週次進度。');
         expect(await outsideLiveRegions(result)).toBe(true);
 
         await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
@@ -273,7 +297,7 @@ test.describe('計畫範本庫：AI 草擬學習計畫（study-plan 任務）', 
         await page.locator('#planWorkspace').getByRole('button', { name: '取消' }).click();
         await expect(result).toHaveText('已取消。');
         await expect(status).toHaveText('已取消。');
-        expect(await statusWrites(page)).toEqual(['請先輸入你的自主學習主題。', '請先輸入你的自主學習主題。', '已產生計畫草案，共 4 項週次進度。', '已取消。']);
+        expect(await statusWrites(page)).toEqual(['請先輸入你的自主學習主題。', '請先輸入你的自主學習主題。', '已產生 18 週的計畫草案，共 3 項週次進度。', '已取消。']);
     });
 
     // 進度區塊放在 live region 裡的話，WebKit 會連計時器每秒的變化都通報（見頁面的註解）。
