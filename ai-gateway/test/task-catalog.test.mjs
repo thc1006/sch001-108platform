@@ -602,8 +602,6 @@ test('study-plan：週次要依序排到最後一週，重複或亂序都不收'
     }
 });
 
-// 數量、長度與週次在 schema 和指令各寫一次：guided decoding 照 schema，模型照指令寫內容，兩邊要一致。
-// maxLength 是硬截斷，留到指令長度上限的兩倍以上，模型稍微寫長也不會被切成半句。
 // 多一個或少一個週數，那個選項按下去就是「找不到任務」
 test('study-plan：頁面上的週數選項和閘道的任務一一對應', () => {
     const page = readFileSync(new URL('../../src/pages/autonomous-learning/plan-templates.astro', import.meta.url), 'utf8');
@@ -613,6 +611,8 @@ test('study-plan：頁面上的週數選項和閘道的任務一一對應', () =
     assert.deepEqual([...catalog.keys()].filter((id) => id.startsWith('study-plan')), STUDY_PLANS.map(([id]) => id));
 });
 
+// 數量、長度與週次在 schema 和指令各寫一次：guided decoding 照 schema，模型照指令寫內容，兩邊要一致。
+// maxLength 是硬截斷，留到指令長度上限的兩倍以上，模型稍微寫長也不會被切成半句。
 test('study-plan：指令寫明週數和每一項的數量與長度，和 schema 一致；maxLength 至少是指令長度上限的兩倍', () => {
     for (const [id, weeks] of STUDY_PLANS) {
         const { instructions, output } = catalog.get(id);
