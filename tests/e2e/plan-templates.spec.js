@@ -79,6 +79,7 @@ for (const title of TEMPLATES) {
         const dialog = page.getByRole('dialog');
         const group = dialog.getByRole('group', { name: '計畫週數' });
         await expect(group.getByRole('radio', { name: '18 週' })).toBeChecked();
+        await expect(group).toHaveAccessibleDescription(/沒有排段考週/);
         for (const n of [18, 6, 12]) {
             await group.getByRole('radio', { name: `${n} 週` }).check();
             const list = dialog.locator('ol:visible');
