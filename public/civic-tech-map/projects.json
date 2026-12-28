@@ -1,6 +1,6 @@
 {
   "_readme": "公民科技專案頁的資料。src/pages/civic-tech-map/index.astro 在建置時讀這個檔案產生頁面，build-search-index.js 用它建搜尋索引，scripts/check-civic-tech.mjs 檢查格式。欄位：id 是頁面上的錨點（小寫英數與連字號），其他頁面有連到 #thaubing、#national-treasure、#cofacts；name 和 title 不同時，搜尋索引把它當別名；urlLabel 選填，url 不是專案官網時寫那一頁是什麼，報讀軟體接在專案名稱後面唸；title 是頁面、搜尋結果與 AI 閘道 civic-tech-suggestion 任務指令裡的專案名稱，要和 ai-gateway/src/task-catalog.mjs 一字不差，ai-gateway/test/task-catalog.test.mjs 會比對；theme 是專案列表裡的一兩個詞；description 寫專案是什麼；tools 是學生可以用的資料或工具，url 選填；topic 是題目例子；steps 是做法；sourceCheckedAt 是最後一次查證的日期；source 選填，資料不是取自官網時寫出處；recheckAfter 選填，過了這天 check-civic-tech 會提醒重查，理由寫在 recheckNote；subjects、competencies（108 課綱核心素養代碼，見 scripts/taxonomy.json）、sdgs、tags 只給搜尋用，頁面不顯示；status 限 active、maintenance、dormant：active 是專案方還在更新網站、資料或功能，maintenance 是既有的資料或服務還能用、沒有新的進度，dormant 是近期幾無活動、要提醒讀者查證；閘道指令會照它註明狀態。",
-  "lastUpdated": "2026-12-24",
+  "lastUpdated": "2026-12-28",
   "projects": [
     {
       "id": "disfactory",
@@ -169,8 +169,8 @@
         "url": "https://web.archive.org/web/20260713212740id_/https://ci.taiwan.gov.tw/dsp/"
       },
       "sourceCheckedAt": "2026-12-24",
-      "recheckAfter": "2026-12-27",
-      "recheckNote": "做完一件就把它從這段刪掉，全部做完才刪這兩欄。每件名稱後面寫下一次要看的日子，recheckAfter 設成其中最早那天的前一個週日，看門狗在 recheckAfter 之後的週一列出。卡片的 description 或 status 改了，閘道 ai-gateway/src/task-catalog.mjs 的 civic-tech-suggestion 第 8 項一起改，merge 後照閘道 README 的「換版」重新部署；要拿掉卡片，就照 #193 2026-11-01 留言列的地方改，另外搜尋寫死 civil-iot 的地方。憑證，下次 2026-12-31：歷史資料下載網站送出的憑證 2026-11-21 到期，2026-12-24 查還沒換。換了就把 tools「歷史資料下載」note 裡的憑證警告拿掉，刪掉這件；沒換，下次設一週後。資料服務，下次 2027-01-24：2026-12-24 查，卡片 url 的組織頁沒有移轉公告，歷史資料下載略過憑證錯誤還能列出和下載檔案，組織頁上的即時資料 API 有當天的資料。原平台公告的服務期限已過，空氣品質的主要下載來源改成環境部。組織頁公告移轉了，url、urlLabel 和「歷史資料下載」改到新平台，刪掉這件；沒公告、還能下載，下次設一個月後；不能下載了，就拿掉「歷史資料下載」，即時資料 API 也停了的話，在公民科技看門狗的 issue 決定卡片去留，留下就把 status 改成 dormant，最後刪掉這件。",
+      "recheckAfter": "2027-01-03",
+      "recheckNote": "做完一件就把它從這段刪掉，全部做完才刪這兩欄。每件名稱後面寫下一次要看的日子，recheckAfter 設成其中最早那天的前一個週日，看門狗在 recheckAfter 之後的週一列出。卡片的 description 或 status 改了，閘道 ai-gateway/src/task-catalog.mjs 的 civic-tech-suggestion 第 8 項一起改，merge 後照閘道 README 的「換版」重新部署；要拿掉卡片，就照 #193 2026-11-01 留言列的地方改，另外搜尋寫死 civil-iot 的地方。憑證，下次 2027-01-04：歷史資料下載網站送出的憑證 2026-11-21 到期，2026-12-28 查還沒換。換了就把 tools「歷史資料下載」note 裡的憑證警告拿掉，刪掉這件；沒換，下次設一週後。資料服務，下次 2027-01-24：2026-12-24 查，卡片 url 的組織頁沒有移轉公告，歷史資料下載略過憑證錯誤還能列出和下載檔案，組織頁上的即時資料 API 有當天的資料。原平台公告的服務期限已過，空氣品質的主要下載來源改成環境部。組織頁公告移轉了，url、urlLabel 和「歷史資料下載」改到新平台，刪掉這件；沒公告、還能下載，下次設一個月後；不能下載了，就拿掉「歷史資料下載」，即時資料 API 也停了的話，在公民科技看門狗的 issue 決定卡片去留，留下就把 status 改成 dormant，最後刪掉這件。",
       "subjects": ["自然科學（地球科學）", "資訊科技"],
       "competencies": ["A2", "B2"],
       "sdgs": [11, 13],
