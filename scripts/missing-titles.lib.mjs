@@ -4,7 +4,7 @@
 
 import { runProbes, classifyLink, isBlockedResult, describeResult, unverifiedBucket, canonicalHost } from './link-health.lib.mjs';
 import { matchContentCheck, normalizeTitle, HOME_PATH } from './link-policy.lib.mjs';
-import { randomSibling } from './soft404.lib.mjs';
+import { randomSibling, CHALLENGE_TITLE } from './soft404.lib.mjs';
 import { inertText, rawTitle } from './hijack-signals.lib.mjs';
 
 /**
@@ -61,9 +61,11 @@ export function titleCheckFor(contentChecks, url) {
 }
 
 const ok2 = (r) => Boolean(r) && !isBlockedResult(r) && r.status >= 200 && r.status < 300;
+// 擋機器人的驗證頁、防火牆頁也回 200，讀到的不是那一頁。
+const challenged = (r) => ok2(r) && CHALLENGE_TITLE.test(pageTitle(r) ?? '');
 const listed = (check, r) => ok2(r) && check.missingTitles.includes(pageTitle(r));
-// offList：2xx、讀得到標題，標題不在名單裡。
-const offList = (check, r) => ok2(r) && pageTitle(r) !== null && !check.missingTitles.includes(pageTitle(r));
+// offList：2xx、讀得到標題，不是驗證頁，標題也不在名單裡。
+const offList = (check, r) => ok2(r) && pageTitle(r) !== null && !challenged(r) && !check.missingTitles.includes(pageTitle(r));
 
 // notHtml：2xx，但不是 HTML。
 const notHtml = (r) => ok2(r) && !r.bodySkipped && !isHtml(r);
@@ -97,7 +99,9 @@ export function judgeTitle(check, r, reread) {
             ? unverified('回應沒有收完，連線中途斷了', false, 'unreachable')
             : unverified(`讀到 ${TITLE_PROBE.readBodyBytes / 1024}KB 還沒讀完 <title>`, true);
     }
-    if (!check.missingTitles.includes(title)) return { verdict: 'healthy', reason: describeResult(x) };
+    if (!check.missingTitles.includes(title)) {
+        return challenged(x) ? unverified(`${describeOnce(check, x)}，是擋機器人的驗證頁`, false) : { verdict: 'healthy', reason: describeResult(x) };
+    }
     const once = (why) => unverified(`${describeOnce(check, x)}，${why}`, false);
     if (x.retrySkipped) return once('時間預算用完，沒有重讀確認');
     if (!x.previous) return once('沒有重讀確認');
@@ -119,6 +123,7 @@ export function judgeRandom(check, r) {
         if (r.retrySkipped) return { state: 'other', skipped: true, reason: `${describeOnce(check, r)}，不在名單裡，時間預算用完，沒有重讀確認` };
         return { state: 'other', reason: `${describeOnce(check, r)}，不在名單裡，前一次${r.previous ? `是 ${describeOnce(check, r.previous)}` : '沒有讀'}` };
     }
+    if (challenged(r)) return { state: 'other', reason: `${describeOnce(check, r)}，是擋機器人的驗證頁` };
     if (notHtml(r)) return { state: 'other', reason: `回應不是 HTML（${inertText(String(r.contentType ?? '沒有 Content-Type').slice(0, 60))}）` };
     if (ok2(r)) return { state: 'other', reason: r.bodySkipped ? '回應是壓縮過的' : (r.bodyHead ?? '').trim() ? '沒讀完 <title>' : '回應是空的' };
     return { state: 'other', reason: describeResult(r) };

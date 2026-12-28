@@ -173,6 +173,11 @@ test('judgeTitle：16KB 讀得到標題又不在名單裡就健康，不重讀�
         [ok200('<head>', { bodyTruncated: true, bodyAborted: true }), u('標題檢查 回應沒有收完，連線中途斷了', false, 'unreachable')],
     ];
     for (const [x, want] of cases) assert.deepEqual(judgeTitle(c, gone, x), want, JSON.stringify(x));
+    // 驗證頁要重讀；重讀還是驗證頁算驗不到，不通知。
+    const wait = ok200('<title>请稍候…</title>');
+    assert.equal(needsReread(c, wait), true);
+    assert.equal(judgeTitle(c, wait, live).verdict, 'healthy');
+    assert.deepEqual(judgeTitle(c, wait, wait), u('標題檢查 標題是 `请稍候…`，是擋機器人的驗證頁', false));
     // 標題是那台主機給的，包成行內程式碼。
     const evil = ok200('<title>@x [a](https://evil.test/)</title>');
     assert.match(judgeTitle(check(['@x [a](https://evil.test/)']), evil, evil).reason, /^標題檢查 標題是 `@x \[a\]\(https:\/\/evil\.test\/\)`/);
@@ -190,6 +195,17 @@ test('judgeRandom：標題在名單裡、兩次都不在名單裡、其他', () 
     assert.deepEqual(judgeRandom(c, { status: 404 }), { state: 'other', reason: 'HTTP 404' });
     assert.deepEqual(judgeRandom(c, ok200('<head>', { bodyTruncated: true })), { state: 'other', reason: '沒讀完 <title>' });
     assert.deepEqual(judgeRandom(c, null), { state: 'other', skipped: true, reason: '時間預算用完，沒有打' });
+    // 驗證頁不能當成名單過期。
+    const wait = ok200('<title>请稍候…</title>');
+    for (const r of [wait, { ...wait, previous: wait }, { ...wait, previous: off }]) {
+        assert.deepEqual(judgeRandom(c, r), { state: 'other', reason: '標題是 `请稍候…`，是擋機器人的驗證頁' });
+    }
+    assert.equal(judgeRandom(c, ok200('<title>Just a moment...</title>')).state, 'other');
+    // 名單裡寫明的標題照名單算。
+    const denied = ok200('<title>Access Denied</title>');
+    assert.equal(judgeRandom(check(['Access Denied']), denied).state, 'listed');
+    assert.equal(judgeTitle(check(['Access Denied']), denied, { ...denied, previous: denied }).verdict, 'dead');
+    assert.equal(judgeRandom(c, { ...off, previous: wait }).state, 'other');
 });
 
 test('實際探測：aesea、designwant、eden 式的不存在頁面判失效，各重讀兩次；存在的頁面不重讀', async () => {
