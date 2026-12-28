@@ -26,6 +26,8 @@ const QUOTED = {
     'ai-gateway/src/tasks.mjs': ['据 前面'],
     'public/advanced-resources/competitions.json': ['奖项介绍', '由清华大学主办，清华大学丘成桐数学科学中心承办', '华南区', '日本国内に在住している'],
     'scripts/competitions-data.test.mjs': ['北京世纪思德国际教育科技', '第20回 国際地学オリンピック2027 日本島根大会'],
+    'scripts/missing-titles.test.mjs': ['请稍候'],
+    'scripts/soft404.lib.mjs': ['请稍候'],
 };
 
 /** repo 追蹤的文字檔（拿掉 SKIP 與 QUOTED），[檔名, 內容] 的陣列 */
