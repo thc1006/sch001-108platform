@@ -158,8 +158,13 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
         await expect(restore).toBeHidden();
         await ask(page, '我喜歡電腦');
         await progress(page).getByRole('button', { name: '取消' }).click();
+        await expect(restore).toBeVisible();
+        await input.press('Enter');
+        await expect(input).toHaveAttribute('aria-invalid', 'true');
         await restore.click();
         await expect(input).toHaveValue('我喜歡電腦');
+        await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+        await expect(page.locator('#chat-input-error')).toBeHidden();
         await expect(input).toBeFocused();
         await expect(restore).toBeHidden();
 
