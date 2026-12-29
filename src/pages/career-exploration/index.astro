@@ -544,11 +544,15 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
             let drawDraft = null;
             let waitMs = 0;
             // 拿掉草稿，把完成的訊息加進紀錄，螢幕閱讀器唸一次。學生往上捲去看舊訊息時不拉回底部。
+            // 原本跟著捲、回答又比視窗高時停在回答開頭，低視能的學生不用在小框裡往回捲。
             const settle = (message) => {
                 const follow = isScrolledToBottom();
                 if (draft) draft.row.remove();
                 chatLog.appendChild(message.row);
-                if (follow) scrollToBottom();
+                if (!follow) return;
+                scrollToBottom();
+                const above = chatWindow.getBoundingClientRect().top - message.row.getBoundingClientRect().top;
+                if (above > 0) chatWindow.scrollTop -= above;
             };
             try {
                 // 進度放在輸入列下方。聊天視窗只有 h-64，放進去會擠掉對話，往上捲時取消鈕也會跟著捲走。
