@@ -16,9 +16,8 @@
  *        去掉重疊（trimOverlap）。活體測試三輪拼接讀不出接縫。
  *      - JSON 任務：不拼接，整份重寫。活體測試拼接 JSON 會在字串中間接歪（上一輪停在
  *        "音樂結構分析，下一輪卻另開 "巴赫"），去重疊也救不了。改把未完成的草稿與思考筆記
- *        放回對話，用 LLM_CONTINUATION_EFFORT 加上原本的 response_format 重寫：不思考時
- *        額度全給正文，json_schema 的 guided decoding 又保證結構合法。也因此 JSON 模式不
- *        逐段送出正文，送出去的片段可能整份作廢。正文其實已經合格（之後只是一直吐空白到
+ *        放回對話，用設定的強度（預設 xhigh）整份重寫；思考有預算上限，WinLab 閘道留四分之一的
+ *        max_tokens 給正文。也因此 JSON 模式不逐段送出正文，送出去的片段可能整份作廢。正文其實已經合格（之後只是一直吐空白到
  *        上限、或收完才斷線）就直接收下。寫完了卻不合格的同樣整份重寫，提示詞改說它不符合
  *        格式，不說被截斷。
  *
@@ -857,7 +856,6 @@ export async function generate(config, request, hooks = {}) {
             const label = rejectedJson ? '【上一則的回覆】\n' : '【未完成的草稿】\n';
             parts = [{ label, text: draft, marks: draftMarks, clamp: clampHeadTailModel }];
             if (notes.trim()) parts.push({ label: '\n\n【思考筆記】\n', text: notes, marks: notesMarks, clamp: clampHeadTailModel });
-            effort = config.continuationEffort;
         } else if (mode === 'writing') {
             instruction = continueWritingPrompt(content);
             parts = [{ label: '', text: content, marks: contentMarks, clamp: clampTailModel }];

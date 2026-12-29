@@ -484,7 +484,7 @@ test('JSON 斷在正文：不拼接，帶草稿與思考筆記整份重寫，保
     assert.equal(result.content, '{"ideas": ["甲", "乙", "丙"]}');
     assert.deepEqual(result.continuations, ['rewrite']);
     const second = calls[1];
-    assert.equal(second.reasoningEffort, 'none');
+    assert.equal(second.reasoningEffort, 'xhigh');
     assert.deepEqual(second.responseFormat, format);
     assert.equal(second.temperature, 0.3);
     assert.equal(second.messages[2].content, '【未完成的草稿】\n{"ideas": ["甲", "乙\n\n【思考筆記】\n規劃三個主題');
@@ -586,7 +586,7 @@ test('JSON：思考斷 → 重寫 → 重寫輪只有思考也斷：維持重寫
     ], { request: { responseFormat: { type: 'json_object' } }, cfg: { maxRounds: 4, continuationEffort: 'medium' } });
     assert.equal(result.content, '{"a": "好"}');
     assert.deepEqual(result.continuations, ['thinking', 'rewrite', 'rewrite']);
-    assert.equal(calls[2].reasoningEffort, 'medium');
+    assert.equal(calls[2].reasoningEffort, 'xhigh', '重寫不受 continuationEffort 影響');
     assert.equal(calls[3].reasoningEffort, 'none');
     assert.match(calls[3].messages[2].content, /^【未完成的草稿】\n\{"a": "草/);
 });
@@ -3458,7 +3458,7 @@ test('經過真的 HTTP：JSON 任務被截斷後整份重寫', async () => {
         const result = await generate(testConfig(up.origin), { messages: baseMessages, responseFormat: format });
         assert.equal(result.content, '{"a": "完整"}');
         assert.deepEqual(up.requests[1].body.response_format, format);
-        assert.equal(up.requests[1].body.reasoning_effort, 'none');
+        assert.equal(up.requests[1].body.reasoning_effort, 'xhigh');
     } finally {
         await up.close();
     }
