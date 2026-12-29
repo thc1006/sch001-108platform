@@ -29,10 +29,10 @@
  *      - 已經在接續正文或重寫 JSON（接續輪的強度被設成會思考時才會發生）：維持原本的
  *        接法、保留已寫的內容，下一輪強制 none。
  *
- *   LLM_SEND_RESPONSE_FORMAT 是 0 時（預設）每一輪都不帶 response_format：第一輪附上 jsonFormatPrompt，
+ *   LLM_SEND_RESPONSE_FORMAT 是 0 時（預設）每一輪都不帶 response_format：jsonFormatPrompt 併進系統指令，
  *   合不合格由閘道驗，上面說的重寫照做。
  *
- *   3. 吐了一大串空白（guided decoding 與長輸出已知的退化）：連續 8 個以上的換行，或 256 字元
+ *   3. 吐了一大串空白（長輸出已知的退化）：連續 8 個以上的換行，或 256 字元
  *      以上的一串空白才算。程式碼的縮排、對齊用的空格都在門檻之下，照常保留。
  *      - 整輪只有空白：重做；JSON 任務改成不帶 response_format，最後由閘道自己解析與驗證，
  *        之後每一輪都附上格式要求（jsonFormatPrompt）。
@@ -236,6 +236,13 @@ export function jsonFormatPrompt(responseFormat) {
     return schema ? `${rule}它要符合這份 JSON Schema：${JSON.stringify(schema)}` : rule;
 }
 
+function withSystemSuffix(messages, text) {
+    const [first, ...rest] = messages;
+    return first?.role === 'system'
+        ? [{ ...first, content: `${first.content}\n\n${text}` }, ...rest]
+        : [{ role: 'system', content: text }, ...messages];
+}
+
 // 上一輪沒有淨進展、這一輪的請求原本會一模一樣時加上的提醒
 export const DEGENERATE_NUDGE = '上一次的輸出沒有任何進展（只有一長串空白或換行，或只是重複已經寫過的內容）。請照指示直接輸出，不要輸出連續的空白或換行。';
 
@@ -385,7 +392,7 @@ export function trimOverlap(previous, next, { maxWindow = OVERLAP_WINDOW } = {})
  *   - 英文詞的判斷（splitsLatinWord）：開頭以空白（不是換行）開頭、去掉空白後是單一個很短的英文詞、
  *     整段剛好是前文的結尾時，要看下一個字才知道詞有沒有結束
  * 兩者都不可能時，不論後面再來什麼，trimOverlap 的結果都不會變，可以馬上送出，不必等滿
- * OVERLAP_WINDOW 字（46 tokens/s 下約 30～40 秒不動）。
+ * OVERLAP_WINDOW 字（55 tokens/s 下約 25～35 秒不動）。
  */
 function overlapMayGrow(previous, pending) {
     const inner = previous.slice(-OVERLAP_WINDOW).slice(0, -1);
@@ -666,9 +673,12 @@ function segmentRatio(tokens, text) {
  *          失敗時丟出的錯誤帶著 partial（已寫好的部分）、rounds、continuations、usage、stats
  */
 export async function generate(config, request, hooks = {}) {
-    const { messages, temperature, responseFormat, acceptJson, maxContentChars } = request;
+    const { temperature, responseFormat, acceptJson, maxContentChars } = request;
     const { signal, streamChatImpl = streamChat, random = Math.random } = hooks;
     const jsonMode = isJsonFormat(responseFormat);
+    // 一開始就不送 response_format 時，格式要求併進系統指令：每一輪都帶著，量到的題目 token 數也包含它
+    const formatInSystem = jsonMode && config.sendResponseFormat === false;
+    const messages = formatInSystem ? withSystemSuffix(request.messages, jsonFormatPrompt(responseFormat)) : request.messages;
     const judge = (text) => Boolean(text.trim()) && (acceptJson
         ? acceptJson(text)
         : isCompleteJson(unwrapCodeFence(text), responseFormat));
@@ -862,7 +872,7 @@ export async function generate(config, request, hooks = {}) {
             effort = config.continuationEffort;
             format = undefined;
         }
-        if (jsonMode && !format && mode !== 'fresh') instruction += jsonFormatPrompt(responseFormat);
+        if (jsonMode && !format && !formatInSystem && mode !== 'fresh') instruction += jsonFormatPrompt(responseFormat);
         if (forceNoThinking) effort = 'none';
         return { instruction, parts, effort, format };
     };
@@ -888,7 +898,7 @@ export async function generate(config, request, hooks = {}) {
 
         if (mode === 'fresh') {
             // 重做的那一輪：題目原封不動，格式要求與提醒另外附在最後一則
-            const note = [jsonMode && !format ? jsonFormatPrompt(responseFormat) : '', nudge ? DEGENERATE_NUDGE : ''].filter(Boolean).join('\n');
+            const note = [jsonMode && !format && !formatInSystem ? jsonFormatPrompt(responseFormat) : '', nudge ? DEGENERATE_NUDGE : ''].filter(Boolean).join('\n');
             const roundMessages = note ? [...messages, { role: 'user', content: note }] : messages;
             const extra = note ? estimateTokens(note) + PER_MESSAGE_TOKENS : 0;
             let room;
@@ -1373,9 +1383,8 @@ export async function generate(config, request, hooks = {}) {
                     throw fail('empty', '模型結束了，但沒有寫出任何正文', { rounds: round });
                 }
                 if (!jsonMode && !stalled) return finish({ content, rounds: round, usage, continuations }, round);
-                // JSON 任務：拿掉 response_format 之後（退化過一次）輸出不再受約束，可能包著圍欄、
-                // 夾帶說明或根本不合法；guided decoding 也不檢查任務另外的規定。合格才收下，否則用
-                // 剩下的輪數整份重寫（下面的分支）
+                // JSON 任務：沒有文法限制時輸出可能包著圍欄、夾帶說明或根本不合法，任務另外的規定
+                // 引擎也不會檢查。合格才收下，否則用剩下的輪數整份重寫（下面的分支）
                 if (jsonMode) {
                     const verdict = judge(content);
                     if (verdict === true) return finish({ content: unwrapCodeFence(content), rounds: round, usage, continuations }, round);

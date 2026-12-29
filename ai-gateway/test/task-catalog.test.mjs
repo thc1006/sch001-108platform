@@ -172,8 +172,8 @@ test('starter-pack 與 career-chat：只有零寬空白的答案不收', () => {
     assert.throws(() => finalizeOutput(catalog.get('career-chat'), zwsp), { code: 'empty' });
 });
 
-// schema 的 maxLength 是 guided decoding 的硬截斷（見 tasks.mjs 檔頭）：指令沒說長度時，模型把
-// 資源類型寫成長篇說明、被切在 50 字，學生看到半句話。長度要求才是真正的防線，maxLength 只當保險。
+// 超過 schema 的 maxLength 要整份重寫（見 tasks.mjs 檔頭）：指令沒說長度時，模型把資源類型寫成
+// 長篇說明。長度要求才是真正的防線，maxLength 只當保險。
 // 資源類型的例子會被照抄，所以要求和例子都是高中生不用花錢就找得到的資源，例子要換就連這裡一起改
 test('starter-pack：指令要求探索問題每個一句話、資源類型只寫簡短的名稱，而且不用花錢就找得到', () => {
     const { instructions } = catalog.get('starter-pack');
@@ -488,7 +488,7 @@ test('star-analysis：S、T、A、R 四項剛好各一，每項都要有評論�
     }
 });
 
-// maxLength 是硬截斷，指令沒寫長度的話，模型會寫到一半被切掉。
+// 超過 maxLength 要整份重寫，指令沒寫長度的話模型容易寫超過。
 test('star-analysis：指令寫明總評、各項評論與建議、修改範例的長度', () => {
     const { instructions } = catalog.get('star-analysis');
     assert.match(instructions, /overall_comment：[^\n]*約 50～150 字/);
@@ -611,8 +611,8 @@ test('study-plan：頁面上的週數選項和閘道的任務一一對應', () =
     assert.deepEqual([...catalog.keys()].filter((id) => id.startsWith('study-plan')), STUDY_PLANS.map(([id]) => id));
 });
 
-// 數量、長度與週次在 schema 和指令各寫一次：guided decoding 照 schema，模型照指令寫內容，兩邊要一致。
-// maxLength 是硬截斷，留到指令長度上限的兩倍以上，模型稍微寫長也不會被切成半句。
+// 數量、長度與週次在 schema 和指令各寫一次：閘道照 schema 驗，模型照指令寫內容，兩邊要一致。
+// maxLength 留到指令長度上限的兩倍以上，模型稍微寫長不必整份重寫。
 test('study-plan：指令寫明週數和每一項的數量與長度，和 schema 一致；maxLength 至少是指令長度上限的兩倍', () => {
     for (const [id, weeks] of STUDY_PLANS) {
         const { instructions, output } = catalog.get(id);
@@ -743,7 +743,7 @@ test('learning-path：剛好 4 個步驟，每步的四個欄位都要有內容�
     }
 });
 
-// maxLength 是硬截斷，長度要寫在指令裡，模型才不會寫到一半被切掉。指令寫的是「約」，模型可能
+// 超過 maxLength 要整份重寫，長度要寫在指令裡。指令寫的是「約」，模型可能
 // 寫得比上限長一些，maxLength 至少留到上限的兩倍。
 test('learning-path：指令要求剛好 4 個步驟、依先後排列（頁面照順序編號），每個欄位都寫了長度，maxLength 至少是上限的兩倍', () => {
     const { instructions, output } = catalog.get('learning-path');
@@ -819,7 +819,7 @@ test('topic-ideas：剛好 3 個主題，每個主題的五個欄位都要有，
     }
 });
 
-// 照指令寫的輸出要過得了 schema：個數一致，字數上限不超過 maxLength 的一半，因為 maxLength 是硬截斷。
+// 照指令寫的輸出要過得了 schema：個數一致，字數上限不超過 maxLength 的一半，超過 maxLength 就要重寫。
 test('topic-ideas：指令寫明每個欄位的字數，個數與 schema 一致；挑戰要附上可以怎麼處理', () => {
     const { instructions, output } = catalog.get('topic-ideas');
     const { ideas } = output.schema.properties;

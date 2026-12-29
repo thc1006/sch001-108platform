@@ -22,6 +22,8 @@ import { hasVisibleText } from '../src/visible-text.mjs';
 import { startFakeUpstream, testConfig } from './fake-upstream.mjs';
 
 const config = (overrides = {}) => testConfig('http://unused.invalid', overrides);
+// 預設跟正式環境一樣不送 response_format；看送格式那條路的測試帶這個
+const SEND = { sendResponseFormat: true };
 const baseMessages = [
     { role: 'system', content: '系統' },
     { role: 'user', content: '題目' },
@@ -282,21 +284,34 @@ test('新答案開頭的空白不送也不留（Qwen 慣例先吐兩個換行）
 
 test('第一輪照設定帶 temperature 與 response_format', async () => {
     const format = { type: 'json_object' };
-    const { calls } = await run([{ content: ['{"a":1}'] }], { request: { temperature: 0.5, responseFormat: format } });
+    const { calls } = await run([{ content: ['{"a":1}'] }], { cfg: SEND, request: { temperature: 0.5, responseFormat: format } });
     assert.equal(calls[0].temperature, 0.5);
     assert.deepEqual(calls[0].responseFormat, format);
 });
 
-test('sendResponseFormat 是 false：每一輪都不帶 response_format，第一輪附上格式要求，重寫照做', async () => {
+test('sendResponseFormat 是 false：每一輪都不帶 response_format，格式要求併進系統指令、只出現一次，重寫照做', async () => {
     const format = { type: 'json_schema', json_schema: { name: 'a', schema: { type: 'object' } } };
     const { result, calls } = await run(
         [{ content: ['{"a":'], finish: 'length' }, { content: ['{"a":1}'] }],
-        { cfg: { sendResponseFormat: false }, request: { responseFormat: format } },
+        { request: { responseFormat: format } },
     );
     assert.deepEqual(calls.map((c) => c.responseFormat), [undefined, undefined]);
-    assert.deepEqual(calls[0].messages.at(-1), { role: 'user', content: jsonFormatPrompt(format) });
-    assert.ok(calls[1].messages.at(-1).content.includes(jsonFormatPrompt(format)));
+    for (const call of calls) {
+        assert.deepEqual(call.messages[0], { role: 'system', content: `系統\n\n${jsonFormatPrompt(format)}` });
+        assert.equal(JSON.stringify(call.messages).split('JSON Schema').length - 1, 1);
+    }
+    assert.equal(calls[0].messages.length, baseMessages.length);
     assert.equal(result.content, '{"a":1}');
+});
+
+test('sendResponseFormat 是 false：接續輪用第一輪量到的精確 token 數', async () => {
+    const { calls } = await run(
+        [{ content: ['{"a":'], finish: 'length', usage: usageOf(3000, 5) }, { content: ['{"a":1}'] }],
+        { cfg: { contextTokens: 11_500 }, request: { responseFormat: { type: 'json_object' } } },
+    );
+    // 題目很短，照估算只有幾十個 token，重寫輪會拿滿 8192；用第一輪量到的 3000 才會少於 8192
+    assert.equal(calls[0].maxTokens, 8192);
+    assert.ok(calls[1].maxTokens < 8192, String(calls[1].maxTokens));
 });
 
 test('只有 json_object／json_schema 才算 JSON 模式；{type:"text"} 與 null 照文字任務處理', async () => {
@@ -480,7 +495,7 @@ test('JSON 斷在正文：不拼接，帶草稿與思考筆記整份重寫，保
     const { result, calls } = await run([
         { thinking: ['規劃三個主題'], content: ['{"ideas": ["甲", "乙'], finish: 'length' },
         { content: ['{"ideas": ["甲", "乙", "丙"]}'], finish: 'stop' },
-    ], { request: { responseFormat: format, temperature: 0.3 } });
+    ], { cfg: SEND, request: { responseFormat: format, temperature: 0.3 } });
     assert.equal(result.content, '{"ideas": ["甲", "乙", "丙"]}');
     assert.deepEqual(result.continuations, ['rewrite']);
     const second = calls[1];
@@ -555,7 +570,7 @@ test('JSON 重寫輪退化成一大串空白：重做，而且下一輪不帶 re
         { content: ['{"a": "草'], finish: 'length' },
         { content: ['\n'.repeat(50)], finish: 'length' },
         { content: ['{"a": "完成"}'], finish: 'stop' },
-    ], { request: { responseFormat: format } });
+    ], { cfg: SEND, request: { responseFormat: format } });
     assert.equal(result.content, '{"a": "完成"}');
     assert.deepEqual(result.continuations, ['rewrite', 'degenerate']);
     assert.deepEqual(calls[1].responseFormat, format);
@@ -568,7 +583,7 @@ test('JSON 想完才開始吐換行（xhigh 下 guided decoding 的退化）：�
     const { result, calls } = await run([
         { thinking: ['規劃好了'], content: ['\n'.repeat(200)], finish: 'length' },
         { content: ['{"a": "好"}'], finish: 'stop' },
-    ], { request: { responseFormat: format } });
+    ], { cfg: SEND, request: { responseFormat: format } });
     assert.equal(result.content, '{"a": "好"}');
     assert.deepEqual(result.continuations, ['degenerate']);
     assert.equal(calls[1].responseFormat, undefined);
@@ -663,7 +678,7 @@ test('斷在思考：下一輪帶思考筆記、維持 xhigh、response_format �
     const { result, calls } = await run([
         { thinking: ['筆記甲', '筆記乙'], finish: 'length' },
         { thinking: ['收斂'], content: ['{"ok": true}'], finish: 'stop' },
-    ], { request: { responseFormat: format, temperature: 0.2 } });
+    ], { cfg: SEND, request: { responseFormat: format, temperature: 0.2 } });
     assert.equal(result.content, '{"ok": true}');
     assert.deepEqual(result.continuations, ['thinking']);
     const second = calls[1];
@@ -680,7 +695,7 @@ test('連續兩次斷在思考：第三輪請它直接作答，強度一律 none
         { thinking: ['一'], finish: 'length' },
         { thinking: ['二'], finish: 'length' },
         { content: ['{"a": 1}'], finish: 'stop' },
-    ], { request: { responseFormat: format }, cfg: { continuationEffort: 'xhigh' } });
+    ], { request: { responseFormat: format }, cfg: { ...SEND, continuationEffort: 'xhigh' } });
     assert.equal(result.content, '{"a": 1}');
     assert.deepEqual(result.continuations, ['thinking', 'thinking']);
     assert.equal(calls[1].reasoningEffort, 'xhigh');
@@ -1379,7 +1394,7 @@ test('JSON 模式回 structured_output_failed：拿掉 response_format、不思�
         new UpstreamError('unavailable', '串流途中回報錯誤', { retryable: true, detail: '{"error":{"message":"model did not return valid JSON: x"}}' }),
     ];
     for (const error of failures) {
-        const { result, calls } = await run([{ error }, { content: ['{"a":"好"}'], finish: 'stop' }], { request });
+        const { result, calls } = await run([{ error }, { content: ['{"a":"好"}'], finish: 'stop' }], { cfg: SEND, request });
         assert.equal(result.content, '{"a":"好"}');
         assert.equal(result.rounds, 1);
         assert.equal(calls.length, 2);
@@ -1389,7 +1404,7 @@ test('JSON 模式回 structured_output_failed：拿掉 response_format、不思�
     }
     // 只重送這一次：拿掉格式後同樣的錯誤就照一般錯誤處理
     const { impl, calls } = scripted([{ error: failures[0] }, { error: failures[0] }]);
-    await assert.rejects(generate(config(), { messages: baseMessages, ...request }, { streamChatImpl: impl }), (err) => err === failures[0]);
+    await assert.rejects(generate(config(SEND), { messages: baseMessages, ...request }, { streamChatImpl: impl }), (err) => err === failures[0]);
     assert.equal(calls.length, 2);
 });
 
@@ -1403,7 +1418,7 @@ test('文字任務遇到同樣的錯誤代號不重送', async () => {
 test('JSON 模式的探測回 structured_output_failed：不帶格式再探一次，思考強度不變', async () => {
     const error = new UpstreamError('unavailable', '502', { status: 502, retryable: true, upstreamCode: 'structured_output_failed' });
     const { calls } = await run([{ error }, probeStep(20_000), { content: ['{"a":"好"}'], finish: 'stop' }], {
-        request: { messages: [{ role: 'user', content: '題'.repeat(22_000) }], responseFormat: { type: 'json_object' } },
+        cfg: SEND, request: { messages: [{ role: 'user', content: '題'.repeat(22_000) }], responseFormat: { type: 'json_object' } },
     });
     assert.deepEqual(calls.map((c) => c.maxTokens), [1, 1, 8192]);
     assert.equal(calls[1].responseFormat, undefined);
@@ -1424,7 +1439,7 @@ test('JSON 格式不符之後重送又失敗：記著上游已經生成過；探
     const failure = async (rounds, request = {}) => {
         const { impl } = scripted(rounds);
         const options = { messages: baseMessages, responseFormat: { type: 'json_object' }, ...request };
-        return generate(config({ busyRetries: 0 }), options, { streamChatImpl: impl }).then(() => null, (err) => err);
+        return generate(config({ ...SEND, busyRetries: 0 }), options, { streamChatImpl: impl }).then(() => null, (err) => err);
     };
     assert.equal((await failure([{ error: mismatch() }, { error: busy() }])).stats.generated, true);
     assert.equal((await failure([{ error: busy() }])).stats.generated, undefined);
@@ -2117,7 +2132,7 @@ test('重寫 JSON 時草稿就用完預算：思考筆記整塊不放（不留�
 });
 
 test('文字任務接續正文時不帶 response_format（即使第一輪帶了 {type: "text"}）', async () => {
-    const { calls } = await run([{ content: ['一'], finish: 'length' }, { content: ['二'], finish: 'stop' }], { request: { responseFormat: { type: 'text' } } });
+    const { calls } = await run([{ content: ['一'], finish: 'length' }, { content: ['二'], finish: 'stop' }], { cfg: SEND, request: { responseFormat: { type: 'text' } } });
     assert.deepEqual(calls[0].responseFormat, { type: 'text' });
     assert.equal(calls[1].responseFormat, undefined);
 });
@@ -2310,7 +2325,7 @@ test('JSON 只吐空白的那一輪之後：拿掉 response_format 就已經讓�
         { content: ['\n'.repeat(40)], finish: 'length' },
         { content: ['不該被呼叫'], finish: 'stop' },
     ]);
-    await assert.rejects(generate(config({ maxRounds: 3 }), { messages: baseMessages, responseFormat: format }, { streamChatImpl: impl }), { code: 'empty' });
+    await assert.rejects(generate(config({ ...SEND, maxRounds: 3 }), { messages: baseMessages, responseFormat: format }, { streamChatImpl: impl }), { code: 'empty' });
     assert.equal(calls.length, 2);
     assert.equal(calls[1].responseFormat, undefined);
     assert.deepEqual(calls[1].messages.slice(baseMessages.length), [{ role: 'user', content: jsonFormatPrompt(format) }], '只附格式要求，沒有另外加提醒');
@@ -2331,14 +2346,14 @@ test('思考只有空白：當作沒有思考（不進入接續思考），照�
 
 test('什麼都沒寫就被截斷：記成退化；JSON 下一輪拿掉 response_format（不另加提醒），文字任務加提醒；連兩次就提前結束', async () => {
     const format = { type: 'json_object' };
-    const json = await run([{ content: [], finish: 'length' }, { content: ['{"a": 1}'], finish: 'stop' }], { request: { responseFormat: format } });
+    const json = await run([{ content: [], finish: 'length' }, { content: ['{"a": 1}'], finish: 'stop' }], { cfg: SEND, request: { responseFormat: format } });
     assert.deepEqual(json.result.continuations, ['degenerate']);
     assert.equal(json.calls[1].responseFormat, undefined);
     assert.deepEqual(json.calls[1].messages.slice(baseMessages.length), [{ role: 'user', content: jsonFormatPrompt(format) }]);
     const text = await run([{ content: [], finish: 'length' }, { content: ['好'], finish: 'stop' }]);
     assert.deepEqual(text.calls[1].messages.at(-1), { role: 'user', content: DEGENERATE_NUDGE });
     const { impl, calls } = scripted([{ content: [], finish: 'length' }, { content: [], finish: 'length' }, { content: ['不該被呼叫'], finish: 'stop' }]);
-    await assert.rejects(generate(config({ maxRounds: 4 }), { messages: baseMessages, responseFormat: format }, { streamChatImpl: impl }), { code: 'empty' });
+    await assert.rejects(generate(config({ ...SEND, maxRounds: 4 }), { messages: baseMessages, responseFormat: format }, { streamChatImpl: impl }), { code: 'empty' });
     assert.equal(calls.length, 2);
 });
 
@@ -3120,7 +3135,7 @@ test('JSON 以 stop 結束時結果也去掉結尾的空白（跟被截斷時收
 test('探測帶著跟正式請求相同的 response_format 與 temperature（任何一層依格式加字時，量到的才是實際大小）', async () => {
     const format = { type: 'json_schema', json_schema: { name: 'x', strict: true, schema: { type: 'object' } } };
     const messages = [{ role: 'user', content: '題'.repeat(22_000) }];
-    const { calls } = await run([probeStep(20_000), { content: ['{"a": 1}'] }], { request: { messages, responseFormat: format, temperature: 0.3 } });
+    const { calls } = await run([probeStep(20_000), { content: ['{"a": 1}'] }], { cfg: SEND, request: { messages, responseFormat: format, temperature: 0.3 } });
     assert.equal(calls[0].maxTokens, 1);
     assert.deepEqual(calls[0].responseFormat, format);
     assert.equal(calls[0].temperature, 0.3);
@@ -3455,7 +3470,7 @@ test('經過真的 HTTP：JSON 任務被截斷後整份重寫', async () => {
         { content: ['{"a": "完整"}'], finish: 'stop' },
     ]);
     try {
-        const result = await generate(testConfig(up.origin), { messages: baseMessages, responseFormat: format });
+        const result = await generate(testConfig(up.origin, SEND), { messages: baseMessages, responseFormat: format });
         assert.equal(result.content, '{"a": "完整"}');
         assert.deepEqual(up.requests[1].body.response_format, format);
         assert.equal(up.requests[1].body.reasoning_effort, 'xhigh');
@@ -3496,7 +3511,7 @@ test('JSON 拿掉 response_format 之後以 stop 結束：包著 ```json 圍欄�
     const fenced = await run([
         { content: ['\n'.repeat(300)], finish: 'length' },
         { content: ['```json\n{"a": "好"}\n```'], finish: 'stop' },
-    ], { request: { responseFormat: format } });
+    ], { cfg: SEND, request: { responseFormat: format } });
     assert.equal(fenced.result.content, '{"a": "好"}');
     assert.equal(fenced.calls[1].responseFormat, undefined);
 
@@ -3504,7 +3519,7 @@ test('JSON 拿掉 response_format 之後以 stop 結束：包著 ```json 圍欄�
         { content: ['\n'.repeat(300)], finish: 'length' },
         { content: ['以下是結果：{"a": "好"'], finish: 'stop' },
         { content: ['{"a": "好"}'], finish: 'stop' },
-    ], { request: { responseFormat: format } });
+    ], { cfg: SEND, request: { responseFormat: format } });
     assert.equal(prose.result.content, '{"a": "好"}');
     assert.equal(prose.calls[2].messages[2].content, '【上一則的回覆】\n以下是結果：{"a": "好"');
     assert.equal(prose.calls[2].messages[3].content, REFORMAT_JSON_PROMPT + jsonFormatPrompt(format));
@@ -3512,7 +3527,7 @@ test('JSON 拿掉 response_format 之後以 stop 結束：包著 ```json 圍欄�
     await assert.rejects(run([
         { content: ['\n'.repeat(300)], finish: 'length' },
         { content: ['不是 JSON'], finish: 'stop' },
-    ], { request: { responseFormat: format }, cfg: { maxRounds: 2 } }), (err) => {
+    ], { request: { responseFormat: format }, cfg: { ...SEND, maxRounds: 2 } }), (err) => {
         assert.equal(err.code, 'format');
         assert.equal(err.partial, '不是 JSON');
         return true;
@@ -3526,12 +3541,12 @@ test('JSON 拿掉 response_format 之後，重做、強制作答與重寫的每�
     const redo = await run([
         { content: ['\n'.repeat(300)], finish: 'length' },
         { content: ['{"topic": "貓"}'], finish: 'stop' },
-    ], { request: { responseFormat: format } });
+    ], { cfg: SEND, request: { responseFormat: format } });
     const forced = await run([
         { thinking: ['想好了'], content: ['\n'.repeat(300)], finish: 'length' },
         { content: ['{"topic": "貓'], finish: 'length' },
         { content: ['{"topic": "貓"}'], finish: 'stop' },
-    ], { request: { responseFormat: format } });
+    ], { cfg: SEND, request: { responseFormat: format } });
     assert.deepEqual(forced.result.continuations, ['degenerate', 'rewrite']);
     for (const call of [...redo.calls.slice(1), ...forced.calls.slice(1)]) {
         assert.equal(call.responseFormat, undefined);
@@ -3557,7 +3572,7 @@ test('acceptJson：不合格的不收下而是重寫，寫完的不說被截斷�
     const tooMany = await run([
         { content: ['{"items": [1, 2, 3, 4]}'], finish: 'stop' },
         { content: ['{"items": [1, 2, 3]}'], finish: 'stop' },
-    ], { request: { responseFormat: format, acceptJson: threeItems } });
+    ], { cfg: SEND, request: { responseFormat: format, acceptJson: threeItems } });
     assert.equal(tooMany.result.content, '{"items": [1, 2, 3]}');
     assert.equal(tooMany.calls[1].messages[2].content, '【上一則的回覆】\n{"items": [1, 2, 3, 4]}');
     assert.equal(tooMany.calls[1].messages[3].content, REFORMAT_JSON_PROMPT);
@@ -3567,7 +3582,7 @@ test('acceptJson：不合格的不收下而是重寫，寫完的不說被截斷�
     const named = await run([
         { content: ['{"items": [1, 2, 3, 4]}'], finish: 'stop' },
         { content: ['{"items": [1, 2, 3]}'], finish: 'stop' },
-    ], { request: { responseFormat: format, acceptJson: (text) => threeItems(text) || { problem: '$.items 最多 3 項' } } });
+    ], { cfg: SEND, request: { responseFormat: format, acceptJson: (text) => threeItems(text) || { problem: '$.items 最多 3 項' } } });
     assert.equal(named.calls[1].messages[3].content, REFORMAT_JSON_PROMPT + '不合格的地方：$.items 最多 3 項。');
 
     // 每次只附最近一次的原因：太長照字元截到 200，下一次沒給原因就不附
@@ -3577,7 +3592,7 @@ test('acceptJson：不合格的不收下而是重寫，寫完的不說被截斷�
         { content: ['{"items": [1]}'], finish: 'stop' },
         { content: ['{"items": [1, 2]}'], finish: 'stop' },
         { content: ['{"items": [1, 2, 3]}'], finish: 'stop' },
-    ], { request: { responseFormat: format, acceptJson: (text) => threeItems(text) || problems.shift() } });
+    ], { cfg: SEND, request: { responseFormat: format, acceptJson: (text) => threeItems(text) || problems.shift() } });
     assert.equal(stale.calls[1].messages[3].content, `${REFORMAT_JSON_PROMPT}不合格的地方：${'𠮷'.repeat(200)}。`);
     assert.equal(stale.calls[2].messages[3].content, REFORMAT_JSON_PROMPT);
 
@@ -3586,17 +3601,17 @@ test('acceptJson：不合格的不收下而是重寫，寫完的不說被截斷�
         { content: ['{"items": [1]}'], finish: 'stop' },
         { content: ['{"items": [1, 2'], finish: 'length' },
         { content: ['{"items": [1, 2, 3]}'], finish: 'stop' },
-    ], { request: { responseFormat: format, acceptJson: (text) => threeItems(text) || { problem: '$.items 太短' } } });
+    ], { cfg: SEND, request: { responseFormat: format, acceptJson: (text) => threeItems(text) || { problem: '$.items 太短' } } });
     assert.equal(cut.calls[2].messages[3].content, REWRITE_JSON_PROMPT);
 
-    const prose = await run([{ content: ['以下是結果：{"items": [1, 2, 3]}'], finish: 'stop' }], { request: { responseFormat: format, acceptJson: threeItems } });
+    const prose = await run([{ content: ['以下是結果：{"items": [1, 2, 3]}'], finish: 'stop' }], { cfg: SEND, request: { responseFormat: format, acceptJson: threeItems } });
     assert.equal(prose.result.content, '以下是結果：{"items": [1, 2, 3]}');
     assert.equal(prose.calls.length, 1);
 
     await assert.rejects(run([
         { content: ['{"items": [1]}'], finish: 'stop' },
         { content: ['{"items": [1, 2]}'], finish: 'stop' },
-    ], { request: { responseFormat: format, acceptJson: threeItems }, cfg: { maxRounds: 2 } }), (err) => {
+    ], { request: { responseFormat: format, acceptJson: threeItems }, cfg: { ...SEND, maxRounds: 2 } }), (err) => {
         assert.equal(err.code, 'format');
         assert.equal(err.partial, '{"items": [1, 2]}');
         return true;
