@@ -17,7 +17,7 @@
  *   LLM_MODEL               模型（預設 qwen3.8-flash-next）
  *   LLM_REASONING_EFFORT    思考強度，none／low／medium／high／xhigh（預設 xhigh；不分大小寫）
  *   LLM_CONTINUATION_EFFORT 接續輪的思考強度（預設 none，理由見 generate.mjs）
- *   LLM_MAX_TOKENS          每一輪的 max_tokens 上限，含思考（預設 8192，上限 16384）
+ *   LLM_MAX_TOKENS          每一輪的 max_tokens 上限，含思考（預設 16384，也是上限）
  *   LLM_CONTEXT_TOKENS      模型的 context 長度（預設 32768，qwen3.8-flash-next 的值）
  *   LLM_SEND_RESPONSE_FORMAT  JSON 任務要不要送 response_format，1 送、0 不送（預設 0）
  *   LLM_MAX_ROUNDS          被截斷時連同第一輪最多跑幾輪（預設 3）
@@ -25,9 +25,9 @@
  *   LLM_IDLE_TIMEOUT_MS     上游多久沒有進展就當成卡死（預設 180000，上限 300000）。收到標頭之前看有沒有
  *                           回應，之後看有沒有送來思考、正文或 usage
  *
- * 預設的輪數與時限是一起選的：被截斷的那一輪一定用滿 LLM_MAX_TOKENS（預設 8192 tokens），以實測約 46 tokens/s
- * （qwen3.8-27b-fp8）計一輪約 3 分鐘；WinLab 忙碌時每一輪的第一個位元組還要再等一兩分鐘（2026-10-22 實測
- * 82.6 秒），3 輪都寫滿、沒有額外請求（探測、重試）時約 13 分鐘，所以預設 15 分鐘。
+ * 預設的輪數與時限是一起選的：被截斷的那一輪一定用滿 LLM_MAX_TOKENS（預設 16384 tokens），以實測約
+ * 55 tokens/s（qwen3.8-flash-next）計一輪約 5 分鐘，3 輪都寫滿約 15 分鐘，所以預設 15 分鐘。接續輪不思考，
+ * 實際上短得多。
  * 輪數或 LLM_MAX_TOKENS 調高時，任務時限與 SHUTDOWN_GRACE_MS 要跟著調。
  */
 import { readFileSync } from 'node:fs';
@@ -38,10 +38,9 @@ import { parseCidr, formatCidr, blockRangeProblem } from './limits.mjs';
 // 不在清單裡的值（例如 max）不送，所以不能照 OpenAI 的文件猜
 export const EFFORTS = ['none', 'low', 'medium', 'high', 'xhigh'];
 
-// 每一輪的 max_tokens（含思考）。2026-10-31 實測 WinLab 收 8193 與 16384，max_tokens 12000 的請求
-// 寫了 8888 tokens。預設 8192：輪數、任務時限與關機寬限期照它算。上限 16384：一個任務最多收
-// 輪數 × max_tokens × 128 字元，pod 只有 256 MiB
-export const DEFAULT_MAX_TOKENS = 8192;
+// 每一輪的 max_tokens（含思考）。預設取上限，讓 xhigh 有最多的思考額度：實測 max_tokens 8192 時思考到
+// 約 6100 tokens 就被要求作答。上限 16384：一個任務最多收輪數 × max_tokens × 128 字元，pod 只有 256 MiB
+export const DEFAULT_MAX_TOKENS = 16_384;
 export const MAX_TOKENS_LIMIT = 16_384;
 
 // undici（Node 的 fetch）自己的 headersTimeout／bodyTimeout 預設 300 秒，換不掉
@@ -332,7 +331,7 @@ function toBlockSources(env, name, warn) {
  *                         正常進行中的任務就會被當成斷線；兩邊要一起改
  *   SHUTDOWN_GRACE_MS     關機時等進行中任務的上限（預設 900000 = 15 分鐘）。要不小於 LLM_TASK_TIMEOUT_MS：
  *                         換版時進行中的任務才做得完，不會做到一半被中止（WinLab 忙的時候第一個位元組
- *                         要等 80 秒以上，3 輪最壞約 13 分鐘）。k3s 的 terminationGracePeriodSeconds 要比它
+ *                         要等 80 秒以上，3 輪都寫滿約 15 分鐘）。k3s 的 terminationGracePeriodSeconds 要比它
  *                         再多出 preStop 與收尾的時間（中止後送出錯誤 1 秒、等上傳中的請求最多 5 秒）
  *   LOG_LEVEL             error／warn／info／debug（預設 info）
  */
