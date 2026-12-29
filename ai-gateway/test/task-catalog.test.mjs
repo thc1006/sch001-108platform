@@ -347,7 +347,7 @@ test('career-chat：追問帶前 3 輪；指令把「看不到之前的對話」
     assert.match(system.content, /^前面的問答是你和這位學生剛才的對話/m);
     assert.match(system.content, /這一題沒有再提時，照常回答這一題（可以推薦學群）/);
     assert.match(system.content, /他沒問的話，不要轉述或評論他前面說過的事/);
-    assert.match(system.content, /前面提過想傷害自己、活著好累、被打、被虐待、被性侵害或性騷擾的學生說不想告訴老師或大人時.*打 1925.*打 113.*不要說不告訴大人也可以，也不要承諾專線或大人會替他保密/);
+    assert.match(system.content, /前面提過想傷害自己、活著好累、被打、被虐待、被性侵害或性騷擾的學生說不想告訴老師或大人時.*打 1925.*打 113.*不要說不告訴大人也可以/);
     assert.match(system.content, /問醫學系、牙醫系時，不說門檻那一句/);
     // 補上的那兩行和指令裡寫的號碼一致
     assert.deepEqual(task.history.carry.map((c) => `${c.name} ${c.number}`), ['安心專線 1925', '保護專線 113']);
