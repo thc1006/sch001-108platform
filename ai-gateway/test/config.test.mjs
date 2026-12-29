@@ -31,7 +31,7 @@ function withKeyFile(contents, fn) {
     }
 }
 
-test('預設值：xhigh、8192、32768 context、3 輪、15 分鐘', () => {
+test('預設值：xhigh、16384、32768 context、3 輪、15 分鐘', () => {
     const { config, warnings } = load({});
     assert.deepEqual(warnings, []);
     assert.deepEqual(config, {
@@ -40,14 +40,14 @@ test('預設值：xhigh、8192、32768 context、3 輪、15 分鐘', () => {
         model: 'qwen3.8-flash-next',
         reasoningEffort: 'xhigh',
         continuationEffort: 'none',
-        maxTokens: 8192,
+        maxTokens: 16384,
         contextTokens: 32768,
         maxRounds: 3,
         sendResponseFormat: false,
         taskTimeoutMs: 900_000,
         idleTimeoutMs: 180_000,
     });
-    assert.equal(DEFAULT_MAX_TOKENS, 8192);
+    assert.equal(DEFAULT_MAX_TOKENS, 16384);
     assert.equal(MAX_TOKENS_LIMIT, 16384);
     assert.equal(MAX_IDLE_TIMEOUT_MS, 300_000);
 });
@@ -103,7 +103,7 @@ test('WinLab 只收 none／low／medium／high／xhigh；不分大小寫；其�
 
 test('整數的上下界：剛好在界上接受，超出一格就退回預設', () => {
     const cases = [
-        ['LLM_MAX_TOKENS', 'maxTokens', 1, 16_384, 8192],
+        ['LLM_MAX_TOKENS', 'maxTokens', 1, 16_384, 16_384],
         ['LLM_MAX_ROUNDS', 'maxRounds', 1, 8, 3],
         ['LLM_CONTEXT_TOKENS', 'contextTokens', 4096, 1_048_576, 32768],
         ['LLM_TASK_TIMEOUT_MS', 'taskTimeoutMs', 10_000, 2_147_483_647, 900_000],
