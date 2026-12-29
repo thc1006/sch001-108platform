@@ -307,7 +307,7 @@ function toBlockSources(env, name, warn) {
  *                         pod）送的標頭也會被採信
  *   LLM_CONCURRENCY       同時進行的任務數（預設 1，上限 8）。qwen3.8-flash-next 每人同時只收 1 個
  *                         請求（同一人的所有 key 合計），多送的立刻回 429
- *   LLM_MAX_QUEUE         最多排幾個（預設 4）。名額只有 1 個，一個任務約半分鐘到兩分鐘，
+ *   LLM_MAX_QUEUE         最多排幾個（預設 4）。名額只有 1 個，一個任務約 1 到 5 分鐘，
  *                         排得再後面大多會先等到 QUEUE_TIMEOUT_MS
  *   QUEUE_TIMEOUT_MS      最多排多久（預設 240000 = 4 分鐘）。WinLab 忙的時候，進行中的任務光等
  *                         第一個位元組就要一兩分鐘，排隊的人要等得比這久才輪得到

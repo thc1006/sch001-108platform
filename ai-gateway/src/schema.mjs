@@ -266,7 +266,7 @@ function matchingEnd(text, start) {
 }
 
 /**
- * 從模型的正文取出 JSON。guided decoding 下正文就是純 JSON；保險起見仍容忍前後的
+ * 從模型的正文取出 JSON。沒有文法限制，正文不一定是純 JSON：容忍前後的
  * ``` 標記或說明文字：先試整段，再從每個 { 或 [ 起點（最多 MAX_CANDIDATES 個）找配對的
  * 結尾，回傳第一個「解析得了、而且符合 schema」的候選。
  *
