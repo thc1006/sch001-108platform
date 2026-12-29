@@ -13,9 +13,9 @@
  *                 replaces 換成 with，前幾輪照順序放在這一題前面。carry 選填：[{ name, number, line }]，
  *                 前面的回答有 name、這次的回答沒有同時寫出 name 和 number 時，把 line 接在回答後面
  *   output        { type: 'json', schema, check? } 或 { type: 'markdown' }
- *                 JSON 任務的 schema 會整份送給 WinLab 當 response_format（strict）。字串的
- *                 maxLength 在 guided decoding 裡是硬上限：模型寫到上限就被切斷，結果卻仍通過驗證，
- *                 學生看到的是半句話。所以要在 instructions 裡明確告訴模型長度，maxLength 只當保險。
+ *                 JSON 任務的 schema 會整份交給模型（見 config.mjs 的 sendResponseFormat）。要在
+ *                 instructions 裡明確告訴模型長度，maxLength 只當保險：超過時整份重寫；有文法限制的引擎
+ *                 則是寫到上限就切斷，學生看到半句話。
  *                 check(value) 檢查 schema 表達不了的規則，schema 通過才呼叫；回傳 null 才算通過，
  *                 否則回傳問題描述。描述會附在重寫指令後面給模型，只寫路徑與規格，不寫模型寫的內容；以路徑開頭
  *                 （$.weekly_plan[1].week），JSON-REJECT 才記得到是哪裡。丟出例外算程式錯誤，HTTP 服務回 internal

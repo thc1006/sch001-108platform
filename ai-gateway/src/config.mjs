@@ -19,6 +19,7 @@
  *   LLM_CONTINUATION_EFFORT 接續輪的思考強度（預設 none，理由見 generate.mjs）
  *   LLM_MAX_TOKENS          每一輪的 max_tokens 上限，含思考（預設 8192，上限 16384）
  *   LLM_CONTEXT_TOKENS      模型的 context 長度（預設 32768，qwen3.8-flash-next 的值）
+ *   LLM_SEND_RESPONSE_FORMAT  JSON 任務要不要送 response_format，1 送、0 不送（預設 0）
  *   LLM_MAX_ROUNDS          被截斷時連同第一輪最多跑幾輪（預設 3）
  *   LLM_TASK_TIMEOUT_MS     一個任務所有輪合計的時限（預設 900000 = 15 分鐘）
  *   LLM_IDLE_TIMEOUT_MS     上游多久沒有進展就當成卡死（預設 180000，上限 300000）。收到標頭之前看有沒有
@@ -205,6 +206,9 @@ export function loadLlmConfig(env = process.env, { warn = (msg) => console.warn(
         // 實際較短時 generate.mjs 照 400 的訊息校正，而且只在同一個任務內有效
         contextTokens: toInt(env, 'LLM_CONTEXT_TOKENS', 32_768, 4_096, 1_048_576, warn),
         maxRounds: toInt(env, 'LLM_MAX_ROUNDS', 3, 1, 8, warn),
+        // Strata 0.2.28 收到 response_format 只把 schema 寫進提示、整段生成完才送出：畫面沒有進度，按取消 GPU
+        // 也照算。不送時格式要求由 generate.mjs 附上、結果由閘道驗證。換到有文法限制的引擎時設 1
+        sendResponseFormat: toInt(env, 'LLM_SEND_RESPONSE_FORMAT', 0, 0, 1, warn) === 1,
         // setTimeout 最多 2^31-1 毫秒，超過會變成馬上觸發
         taskTimeoutMs: toInt(env, 'LLM_TASK_TIMEOUT_MS', 900_000, 10_000, 2_147_483_647, warn),
         idleTimeoutMs: toInt(env, 'LLM_IDLE_TIMEOUT_MS', 180_000, 1_000, MAX_IDLE_TIMEOUT_MS, warn),

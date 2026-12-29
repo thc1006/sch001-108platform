@@ -30,6 +30,9 @@
  *      - 已經在接續正文或重寫 JSON（接續輪的強度被設成會思考時才會發生）：維持原本的
  *        接法、保留已寫的內容，下一輪強制 none。
  *
+ *   LLM_SEND_RESPONSE_FORMAT 是 0 時（預設）每一輪都不帶 response_format：第一輪附上 jsonFormatPrompt，
+ *   合不合格由閘道驗，上面說的重寫照做。
+ *
  *   3. 吐了一大串空白（guided decoding 與長輸出已知的退化）：連續 8 個以上的換行，或 256 字元
  *      以上的一串空白才算。程式碼的縮排、對齊用的空格都在門檻之下，照常保留。
  *      - 整輪只有空白：重做；JSON 任務改成不帶 response_format，最後由閘道自己解析與驗證，
@@ -223,8 +226,8 @@ export const REFORMAT_JSON_PROMPT = [
 ].join('');
 
 /**
- * jsonFormatPrompt 回傳拿掉 response_format 之後要附上的格式要求。任務指令不一定提到 JSON，格式原本
- * 由 guided decoding 保證；拿掉之後不說的話，模型可能照指令寫成條列文字。有 schema 就整份附上。
+ * jsonFormatPrompt 回傳沒有送 response_format 時要附上的格式要求。任務指令不一定提到 JSON，不說的話
+ * 模型可能照指令寫成條列文字。有 schema 就整份附上。
  * @param {object} responseFormat @returns {string}
  */
 export function jsonFormatPrompt(responseFormat) {
@@ -683,7 +686,7 @@ export async function generate(config, request, hooks = {}) {
     let mode = 'fresh';    // fresh | thinking | writing | rewrite
     let thinkingTruncations = 0;
     let forceNoThinking = false;
-    let dropFormat = false;
+    let dropFormat = config.sendResponseFormat === false;
     let rejectedJson = false;   // 上一輪的 JSON 寫完了（stop）卻不合格：重寫時不能說它被截斷
     let rejectedProblem = '';   // 不合格的地方（路徑與規格），附在重寫指令後面
     let nudge = false;          // 上一輪沒有淨進展、這一輪的請求原本會一模一樣：加一句提醒

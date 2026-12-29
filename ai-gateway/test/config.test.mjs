@@ -43,6 +43,7 @@ test('預設值：xhigh、8192、32768 context、3 輪、15 分鐘', () => {
         maxTokens: 8192,
         contextTokens: 32768,
         maxRounds: 3,
+        sendResponseFormat: false,
         taskTimeoutMs: 900_000,
         idleTimeoutMs: 180_000,
     });
@@ -61,6 +62,7 @@ test('每個變數的合法值都確實被採用', () => {
         LLM_MAX_TOKENS: '4096',
         LLM_CONTEXT_TOKENS: '65536',
         LLM_MAX_ROUNDS: '5',
+        LLM_SEND_RESPONSE_FORMAT: '1',
         LLM_TASK_TIMEOUT_MS: '1200000',
         LLM_IDLE_TIMEOUT_MS: '60000',
     });
@@ -74,6 +76,7 @@ test('每個變數的合法值都確實被採用', () => {
         maxTokens: 4096,
         contextTokens: 65536,
         maxRounds: 5,
+        sendResponseFormat: true,
         taskTimeoutMs: 1_200_000,
         idleTimeoutMs: 60_000,
     });

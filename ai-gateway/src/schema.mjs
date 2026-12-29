@@ -1,10 +1,9 @@
 /**
- * JSON 任務的輸出規格：同一份 schema 既送給 WinLab 當 response_format（guided decoding
- * 從源頭保證結構），也在這裡再驗一次。只實作任務用得到的子集，不引入相依套件。
+ * JSON 任務的輸出規格：同一份 schema 交給模型（response_format 或寫進提示，見 config.mjs 的
+ * sendResponseFormat），也在這裡驗一次。只實作任務用得到的子集，不引入相依套件。
  *
- * 為什麼送了 json_schema 還要自己驗：
- *   - 輸出退化（例如吐了一大串空白）之後，generate.mjs 接下來的輪次都不帶 response_format，
- *     沒有 guided decoding 的保證；
+ * 為什麼要自己驗：
+ *   - qwen3.8-flash-next 的引擎沒有文法限制；不帶 response_format 的輪次更沒有任何保證；
  *   - 前端拿到的是可以直接 render 的物件，型別錯一個就是一個白畫面，閘道是最後一道關。
  *
  * 支援的關鍵字（2026-10-21 實測 WinLab 的 strict 模式全部接受，並確實限制輸出）：
