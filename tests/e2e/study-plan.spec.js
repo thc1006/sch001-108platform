@@ -261,9 +261,9 @@ test.describe('計畫範本庫：AI 草擬學習計畫', () => {
         await expect(page.locator('#generatePlanBtn')).toBeEnabled();
     });
 
-    test('輸入框最多 100 字（與閘道的任務規格相同），有無障礙名稱', async ({ page }) => {
+    test('輸入框最多 300 字（與閘道的任務規格相同），有無障礙名稱', async ({ page }) => {
         const input = page.locator('#planInput');
-        await expect(input).toHaveAttribute('maxlength', '100');
+        await expect(input).toHaveAttribute('maxlength', '300');
         await expect(input).toHaveAccessibleName('你的自主學習主題');
     });
 

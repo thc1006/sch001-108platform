@@ -140,10 +140,10 @@ test('文字任務都有 maxOutputChars：指令寫了字數的是 4 倍，compe
     }
 });
 
-test('starter-pack：初步想法最多 200 字（頁面的輸入框同樣限制 200）', () => {
+test('starter-pack：初步想法最多 500 字（頁面的輸入框同樣限制 500）', () => {
     const task = catalog.get('starter-pack');
-    assert.equal(validateInput(task, { topic: '貓'.repeat(200) }).topic.length, 200);
-    assert.throws(() => validateInput(task, { topic: '貓'.repeat(201) }), { code: 'invalid_input', field: 'topic' });
+    assert.equal(validateInput(task, { topic: '貓'.repeat(500) }).topic.length, 500);
+    assert.throws(() => validateInput(task, { topic: '貓'.repeat(501) }), { code: 'invalid_input', field: 'topic' });
 });
 
 test('starter-pack：輸出要剛好 3 個探索問題與 3 種資源類型，主題不能是空的', () => {
@@ -184,12 +184,12 @@ test('starter-pack：指令要求探索問題每個一句話、資源類型只�
     assert.deepEqual(line.match(/例如：(.+)等$/)?.[1].split('、'), ['圖書館的書', '知識型影片', '政府開放資料', '訪談身邊的人']);
 });
 
-test('competency-analysis：活動經驗最多 1000 字（頁面的輸入框同樣限制 1000）；文字任務、溫度 0.5', () => {
+test('competency-analysis：活動經驗最多 3000 字（頁面的輸入框同樣限制 3000）；文字任務、溫度 0.5', () => {
     const task = catalog.get('competency-analysis');
     assert.equal(task.output.type, 'markdown');
     assert.equal(task.temperature, 0.5);
-    assert.equal(validateInput(task, { experience: '科'.repeat(1000) }).experience.length, 1000);
-    assert.throws(() => validateInput(task, { experience: '科'.repeat(1001) }), { code: 'invalid_input', field: 'experience' });
+    assert.equal(validateInput(task, { experience: '科'.repeat(3000) }).experience.length, 3000);
+    assert.throws(() => validateInput(task, { experience: '科'.repeat(3001) }), { code: 'invalid_input', field: 'experience' });
 });
 
 // 閘道的映像檔裡沒有 scripts/taxonomy.json，指令只能抄一份。
@@ -237,13 +237,13 @@ const COLLEGO_CLUSTERS = {
     遊憩運動學群: ['運動保健', '體育', '舞蹈', '觀光事業', '運動管理', '餐旅管理', '休閒管理'],
 };
 
-test('career-chat：問題最多 200 字，與頁面輸入框的 maxlength 相同；文字任務、不設溫度（頁面原本沒設）', () => {
+test('career-chat：問題最多 1000 字，與頁面輸入框的 maxlength 相同；文字任務、不設溫度（頁面原本沒設）', () => {
     const task = catalog.get('career-chat');
     assert.equal(task.output.type, 'markdown');
     assert.equal(task.temperature, undefined);
-    assert.equal(validateInput(task, { question: '問'.repeat(200) }).question.length, 200);
-    assert.throws(() => validateInput(task, { question: '問'.repeat(201) }), { code: 'invalid_input', field: 'question' });
-    const input = CAREER_PAGE.match(/<input\b[^>]*\bid="chat-input"[^>]*>/)?.[0] ?? '';
+    assert.equal(validateInput(task, { question: '問'.repeat(1000) }).question.length, 1000);
+    assert.throws(() => validateInput(task, { question: '問'.repeat(1001) }), { code: 'invalid_input', field: 'question' });
+    const input = CAREER_PAGE.match(/<textarea\b[^>]*\bid="chat-input"[^>]*>/)?.[0] ?? '';
     assert.match(input, new RegExp(`\\bmaxlength="${task.input.question.maxLength}"`));
 });
 
@@ -459,10 +459,10 @@ test('科系羅盤的學群簡介與 src/data/clusters.ts 一字不差', () => {
     for (const c of majorData) assert.equal(c.description, clusters.get(c.name), c.name);
 });
 
-test('star-analysis：心得反思最多 2000 字（頁面的輸入框同樣限制 2000）', () => {
+test('star-analysis：心得反思最多 5000 字（頁面的輸入框同樣限制 5000）', () => {
     const task = catalog.get('star-analysis');
-    assert.equal(validateInput(task, { reflection: '寫'.repeat(2000) }).reflection.length, 2000);
-    assert.throws(() => validateInput(task, { reflection: '寫'.repeat(2001) }), { code: 'invalid_input', field: 'reflection' });
+    assert.equal(validateInput(task, { reflection: '寫'.repeat(5000) }).reflection.length, 5000);
+    assert.throws(() => validateInput(task, { reflection: '寫'.repeat(5001) }), { code: 'invalid_input', field: 'reflection' });
 });
 
 test('star-analysis：S、T、A、R 四項剛好各一，每項都要有評論與建議；舊的陣列格式不收', () => {
@@ -537,11 +537,11 @@ const studyPlan = (labels) => ({
     expected_outcome: ['一份行銷策略分析報告。', '一份五分鐘的簡報。'],
 });
 
-test('study-plan：自主學習主題最多 100 字（頁面的輸入框同樣限制 100）', () => {
+test('study-plan：自主學習主題最多 300 字（頁面的輸入框同樣限制 300）', () => {
     for (const [id] of STUDY_PLANS) {
         const task = catalog.get(id);
-        assert.equal(validateInput(task, { topic: '飲'.repeat(100) }).topic.length, 100);
-        assert.throws(() => validateInput(task, { topic: '飲'.repeat(101) }), { code: 'invalid_input', field: 'topic' });
+        assert.equal(validateInput(task, { topic: '飲'.repeat(300) }).topic.length, 300);
+        assert.throws(() => validateInput(task, { topic: '飲'.repeat(301) }), { code: 'invalid_input', field: 'topic' });
     }
 });
 
@@ -640,10 +640,10 @@ test('study-plan：最後一行寫明做法的條件', () => {
     }
 });
 
-test('civic-tech-suggestion：興趣或關心的議題最多 300 字（頁面的輸入框同樣限制 300）；文字任務、不設溫度', () => {
+test('civic-tech-suggestion：興趣或關心的議題最多 1000 字（頁面的輸入框同樣限制 1000）；文字任務、不設溫度', () => {
     const task = catalog.get('civic-tech-suggestion');
-    assert.equal(validateInput(task, { interest: '海'.repeat(300) }).interest.length, 300);
-    assert.throws(() => validateInput(task, { interest: '海'.repeat(301) }), { code: 'invalid_input', field: 'interest' });
+    assert.equal(validateInput(task, { interest: '海'.repeat(1000) }).interest.length, 1000);
+    assert.throws(() => validateInput(task, { interest: '海'.repeat(1001) }), { code: 'invalid_input', field: 'interest' });
     assert.equal(task.output.type, 'markdown');
     assert.equal(task.temperature, undefined);
     // 文字任務沒有 schema：答案去掉前後空白就交給頁面，沒有看得見的字才算失敗。
@@ -707,12 +707,12 @@ test('civic-tech-suggestion：projects.json 的 description 或 status 改了，
     }
 });
 
-test('learning-path：學習主題最多 100 字（頁面的輸入框同樣限制 100）；JSON 任務、不設溫度', () => {
+test('learning-path：學習主題最多 300 字（頁面的輸入框同樣限制 300）；JSON 任務、不設溫度', () => {
     const task = catalog.get('learning-path');
     assert.equal(task.output.type, 'json');
     assert.equal(task.temperature, undefined);
-    assert.equal(validateInput(task, { topic: '學'.repeat(100) }).topic.length, 100);
-    assert.throws(() => validateInput(task, { topic: '學'.repeat(101) }), { code: 'invalid_input', field: 'topic' });
+    assert.equal(validateInput(task, { topic: '學'.repeat(300) }).topic.length, 300);
+    assert.throws(() => validateInput(task, { topic: '學'.repeat(301) }), { code: 'invalid_input', field: 'topic' });
 });
 
 test('learning-path：剛好 4 個步驟，每步的四個欄位都要有內容；步驟編號不收', () => {
@@ -776,10 +776,10 @@ test('learning-path：resource_type 列出學習資源地圖篩選的類型，�
     assert.ok(line.includes(`：${options.map(([, value]) => value).join('、')}，或更具體的名稱，例如圖鑑、工具書；不要寫練習或活動`), line);
 });
 
-test('topic-ideas：興趣關鍵字最多 100 字（頁面的輸入框同樣限制 100）', () => {
+test('topic-ideas：興趣關鍵字最多 300 字（頁面的輸入框同樣限制 300）', () => {
     const task = catalog.get('topic-ideas');
-    assert.equal(validateInput(task, { interests: '旅'.repeat(100) }).interests.length, 100);
-    assert.throws(() => validateInput(task, { interests: '旅'.repeat(101) }), { code: 'invalid_input', field: 'interests' });
+    assert.equal(validateInput(task, { interests: '旅'.repeat(300) }).interests.length, 300);
+    assert.throws(() => validateInput(task, { interests: '旅'.repeat(301) }), { code: 'invalid_input', field: 'interests' });
 });
 
 test('topic-ideas：剛好 3 個主題，每個主題的五個欄位都要有，個數不符或空字串都不收', () => {

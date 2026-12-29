@@ -61,13 +61,13 @@ const pill = 'text-sm px-2.5 py-0.5 rounded-full border';
         <textarea
           id="ai-interest-input"
           rows="3"
-          maxlength="300"
+          maxlength="1000"
           aria-describedby="ai-char-count"
           class="w-full border border-gray-500 rounded-lg p-3 text-gray-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500 resize-none"
           placeholder="例如：我家附近的空氣品質"
         ></textarea>
         <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <p id="ai-char-count" class="text-sm text-gray-500">0 / 300</p>
+          <p id="ai-char-count" class="text-sm text-gray-500">0 / 1000</p>
           <button
             id="ai-submit-btn"
             type="button"
@@ -183,7 +183,7 @@ const pill = 'text-sm px-2.5 py-0.5 rounded-full border';
       var FALLBACK_ERROR_TEXT = 'AI 功能沒有載入，請重新整理頁面再試一次。';
 
       input.addEventListener('input', function() {
-        charCount.textContent = input.value.length + ' / 300';
+        charCount.textContent = input.value.length + ' / 1000';
       });
 
       // 草稿與最後的結果用同一個框。renderMarkdown 先 escape 再套 markdown，可以放進 innerHTML。

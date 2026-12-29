@@ -371,14 +371,14 @@ test.describe('核心素養對照表：AI 對照核心素養（competency-analys
         await expect(result).toBeEmpty();
     });
 
-    test('輸入框最多 1000 字（與閘道的任務規格相同），下方看得到上限；有無障礙名稱，描述就是那行上限', async ({ page }) => {
+    test('輸入框最多 3000 字（與閘道的任務規格相同），下方看得到上限；有無障礙名稱，描述就是那行上限', async ({ page }) => {
         const input = page.locator('#ai-input');
-        await expect(input).toHaveAttribute('maxlength', '1000');
+        await expect(input).toHaveAttribute('maxlength', '3000');
         await expect(input).toHaveAccessibleName('你的活動經驗');
-        await expect(input).toHaveAccessibleDescription('最多 1000 字');
+        await expect(input).toHaveAccessibleDescription('最多 3000 字');
         const hint = page.locator(`#${await input.getAttribute('aria-describedby')}`);
         await expect(hint).toBeVisible();
-        await expect(hint).toHaveText('最多 1000 字');
+        await expect(hint).toHaveText('最多 3000 字');
     });
 
     // WebKit 會把 live region 裡任何子孫的變化送給 VoiceOver，子孫的 aria-live="off" 擋不住，

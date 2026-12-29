@@ -646,10 +646,10 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
         await expect(input).toBeFocused();
     });
 
-    test('輸入框最多 200 字（與閘道的任務規格相同）；輸入框與按鈕都有無障礙名稱，窄螢幕上也是', async ({ page }) => {
+    test('輸入框最多 1000 字（與閘道的任務規格相同）；輸入框與按鈕都有無障礙名稱，窄螢幕上也是', async ({ page }) => {
         const input = page.locator('#chat-input');
         const button = page.locator('#chat-submit');
-        await expect(input).toHaveAttribute('maxlength', '200');
+        await expect(input).toHaveAttribute('maxlength', '1000');
         await expect(input).toHaveAccessibleName('你的問題');
         await expect(button).toHaveAccessibleName('發送');
         // 窄螢幕只顯示圖示，按鈕的名稱來自圖示的 aria-label。
@@ -662,7 +662,7 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
     test('輸入框下方寫著可以追問、記得幾題，是輸入框的描述，不在 live region 裡；窄螢幕上也看得到、不超出版面', async ({ page }) => {
         const input = page.locator('#chat-input');
         const max = await input.getAttribute('maxlength');
-        const HINT = `可以接著追問，AI 記得最近 3 題的問答；重新整理頁面就清掉。每題最多 ${max} 字。`;
+        const HINT = `可以接著追問，AI 記得最近 3 題的問答；重新整理頁面就清掉。每題最多 ${max} 字，按 Enter 送出，Shift 加 Enter 換行。`;
         await expect(input).toHaveAccessibleDescription(HINT);
         const hint = page.locator(`#${await input.getAttribute('aria-describedby')}`);
         await expect(hint).toHaveText(HINT);
