@@ -119,6 +119,14 @@ test('FRONTEND_TASK_TIMEOUT_MS 與 platform-ai.js 的 DEFAULT_TASK_TIMEOUT_MS �
     assert.ok(server.bodyTimeoutMs + server.queueTimeoutMs + llm.taskTimeoutMs < frontend);
 });
 
+test('app.yaml 的關機寬限不小於任務時限，pod 的寬限再多出 preStop 的 5 秒與收尾的 6 秒', () => {
+    const yaml = readFileSync(path.join(ROOT, 'deploy/k3s/app.yaml'), 'utf8');
+    const grace = Number(/name: SHUTDOWN_GRACE_MS\s+value: "(\d+)"/.exec(yaml)?.[1]);
+    const pod = Number(/^ {6}terminationGracePeriodSeconds: (\d+)$/m.exec(yaml)?.[1]);
+    assert.ok(grace >= loadLlmConfig({}, { warn: () => {} }).taskTimeoutMs, `SHUTDOWN_GRACE_MS=${grace}`);
+    assert.ok(pod >= 5 + grace / 1000 + 6, `terminationGracePeriodSeconds=${pod}`);
+});
+
 test('守衛本身有效：放在子目錄、副檔名 .test.js 或 .ts／.mts、命名 .spec.mjs 的檔案都算進應該執行的測試', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'ai-gateway-guard-'));
     try {

@@ -12,6 +12,8 @@ import vm from 'node:vm';
 
 import { TASK_DEFINITIONS } from '../src/task-catalog.mjs';
 import { createCatalog, validateInput, buildMessages, finalizeOutput } from '../src/tasks.mjs';
+import { estimateTokens, jsonFormatPrompt } from '../src/generate.mjs';
+import { loadLlmConfig } from '../src/config.mjs';
 
 const catalog = createCatalog(TASK_DEFINITIONS);
 
@@ -137,6 +139,21 @@ test('文字任務都有 maxOutputChars：指令寫了字數的是 4 倍，compe
     }
     for (const task of catalog.values()) {
         if (task.output.type === 'json') assert.equal(task.maxOutputChars, undefined, task.id);
+    }
+});
+
+// 輸入寫滿字數、追問帶滿 3 輪時，第一輪仍拿得到完整的 max_tokens，回答才不會因為題目太長而被壓短
+test('每個任務寫滿輸入字數，估算的題目加 max_tokens 仍放得進 context', () => {
+    const llm = loadLlmConfig({}, { warn: () => {} });
+    for (const task of catalog.values()) {
+        const input = Object.fromEntries(Object.entries(task.input).map(([name, spec]) => [name, '寫'.repeat(spec.maxLength)]));
+        if (task.history) {
+            const [name, spec] = Object.entries(task.input)[0];
+            input.history = Array.from({ length: task.history.maxTurns }, () => ({ [name]: '問'.repeat(spec.maxLength), answer: '答'.repeat(task.maxOutputChars) }));
+        }
+        const format = task.responseFormat ? estimateTokens(jsonFormatPrompt(task.responseFormat)) : 0;
+        const tokens = buildMessages(task, input).reduce((sum, m) => sum + estimateTokens(m.content) + 16, format);
+        assert.ok(tokens + llm.maxTokens + 256 <= llm.contextTokens, `${task.id}：估算 ${tokens} tokens`);
     }
 });
 
