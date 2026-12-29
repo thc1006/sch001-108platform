@@ -3618,6 +3618,15 @@ test('acceptJson：不合格的不收下而是重寫，寫完的不說被截斷�
     });
 });
 
+test('重寫輪有思考、每次都寫出同一份不合格的 JSON：照樣看得出沒有進展，加提醒並提前結束', async () => {
+    const same = { thinking: ['再想想'], content: ['{"items": [1]}'], finish: 'stop' };
+    const { impl, calls } = scripted([same, same, same, { content: ['不該被呼叫'], finish: 'stop' }]);
+    const request = { messages: baseMessages, responseFormat: { type: 'json_object' }, acceptJson: () => false };
+    await assert.rejects(generate(config({ maxRounds: 6 }), request, { streamChatImpl: impl }), { code: 'format' });
+    assert.equal(calls.length, 3);
+    assert.ok(calls[2].messages.at(-1).content.endsWith(DEGENERATE_NUDGE));
+});
+
 test('JSON 寫完卻不合格，之後一直重寫出同一份或只吐空白：連續兩輪沒有淨進展就提前結束，也是 format', async () => {
     const rejected = { content: ['{"items": [1]}'], finish: 'stop' };
     const blank = { content: ['\n'.repeat(300)], finish: 'length' };

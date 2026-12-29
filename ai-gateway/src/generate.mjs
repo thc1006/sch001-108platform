@@ -26,7 +26,7 @@
  *        連續第二次又斷在思考，就請它不要再想、直接作答（強度 none），否則可能每一輪都
  *        從頭想、永遠寫不出答案。思考完已經開始輸出（只吐了幾個換行）才被截斷的，代表思考
  *        其實已經結束、只是額度用完，同樣直接作答。
- *      - 已經在接續正文或重寫 JSON（接續輪的強度被設成會思考時才會發生）：維持原本的
+ *      - 已經在接續正文（LLM_CONTINUATION_EFFORT 設成會思考時）或重寫 JSON：維持原本的
  *        接法、保留已寫的內容，下一輪強制 none。
  *
  *   LLM_SEND_RESPONSE_FORMAT 是 0 時（預設）每一輪都不帶 response_format：jsonFormatPrompt 併進系統指令，
@@ -878,7 +878,9 @@ export async function generate(config, request, hooks = {}) {
     };
     // 「這一輪會送出什麼」的指紋，不含提醒。裁切與 max_tokens 也不算：那只是同一個請求的不同
     // 切法，temperature 0 時照樣得到同樣的開頭。跟上一輪一樣就代表上一輪沒有淨進展
-    const shapeKey = (shape) => JSON.stringify([mode, shape.instruction, shape.parts.map((p) => p.text), shape.effort, shape.format ?? null]);
+    // 重寫輪只比草稿：思考筆記每輪都變長，算進去的話一直寫出同一份草稿也看不出原地打轉
+    const shapeKey = (shape) => JSON.stringify([mode, shape.instruction,
+        (mode === 'rewrite' ? shape.parts.slice(0, 1) : shape.parts).map((p) => p.text), shape.effort, shape.format ?? null]);
 
     /**
      * 依目前狀態組這一輪的訊息，並算出放得進 context 的 max_tokens（可能小於 minOutput，
