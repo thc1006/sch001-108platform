@@ -45,7 +45,7 @@ test('預設值：xhigh、16384、32768 context、3 輪、20 分鐘', () => {
         maxRounds: 3,
         sendResponseFormat: false,
         taskTimeoutMs: 1_200_000,
-        idleTimeoutMs: 180_000,
+        idleTimeoutMs: 290_000,
     });
     assert.equal(DEFAULT_MAX_TOKENS, 16384);
     assert.equal(MAX_TOKENS_LIMIT, 16384);
@@ -107,7 +107,7 @@ test('整數的上下界：剛好在界上接受，超出一格就退回預設',
         ['LLM_MAX_ROUNDS', 'maxRounds', 1, 8, 3],
         ['LLM_CONTEXT_TOKENS', 'contextTokens', 4096, 1_048_576, 32768],
         ['LLM_TASK_TIMEOUT_MS', 'taskTimeoutMs', 10_000, 2_147_483_647, 1_200_000],
-        ['LLM_IDLE_TIMEOUT_MS', 'idleTimeoutMs', 1_000, 300_000, 180_000],
+        ['LLM_IDLE_TIMEOUT_MS', 'idleTimeoutMs', 1_000, 300_000, 290_000],
     ];
     for (const [name, key, min, max, fallback] of cases) {
         assert.equal(load({ [name]: String(min) }).config[key], min, `${name}=${min}`);
@@ -131,7 +131,7 @@ test('整數只收十進位：8k、6e5、-1、1.5、全形數字都退回預設'
 
 test('閒置逾時超過 300 秒沒有意義（undici 預設 300 秒會先截斷），當成不合法', () => {
     const { config, warnings } = load({ LLM_IDLE_TIMEOUT_MS: '400000' });
-    assert.equal(config.idleTimeoutMs, 180_000);
+    assert.equal(config.idleTimeoutMs, 290_000);
     assert.equal(warnings.length, 1);
 });
 
