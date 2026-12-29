@@ -150,9 +150,9 @@ const CHAT_CARRY = [
 export const TASK_DEFINITIONS = [
     {
         // 自主學習首頁的「AI 學習啟動包」（src/pages/autonomous-learning/index.astro）。
-        // 指令寫明長度（探索問題一句話、資源類型只寫簡短名稱）：schema 的 maxLength 是硬截斷，
-        // 沒說長度時模型把資源類型寫成長篇說明，被切在 50 字（WinLab 實測），學生看到半句話；
-        // maxLength 只當保險。資源類型的例子會被照抄，例子只放高中生不用花錢就找得到的。
+        // 指令寫明長度（探索問題一句話、資源類型只寫簡短名稱）：沒說長度時模型把資源類型寫成長篇
+        // 說明（WinLab 實測）。maxLength 只當保險，超過就整份重寫。資源類型的例子會被照抄，例子只放
+        // 高中生不用花錢就找得到的。
         id: 'starter-pack',
         input: {
             topic: { label: '初步想法', maxLength: 200 },
@@ -279,7 +279,7 @@ export const TASK_DEFINITIONS = [
         // 學習歷程首頁（src/pages/learning-portfolio/index.astro）與反思引導提問集
         // （reflection-guide.astro）共用的「AI 學習歷程健檢」。
         // analysis 以 S、T、A、R 為鍵：閘道的 schema 子集沒有 prefixItems，用陣列保證不了四項剛好各一。
-        // maxLength 是硬截斷（見 tasks.mjs），長度要求寫在指令裡。
+        // 超過 maxLength 會整份重寫（見 tasks.mjs），長度要求寫在指令裡。
         // 學生會照抄修改範例。2026-11-01～11-11 WinLab 實測，它會編心得裡沒有的做法與成果、把「我」「我們」互換、
         // 照抄括號的例子、把寫範例的規則寫進 suggestion，所以有下面這些規則。只寫不能做的事時，範例幾乎照抄原文，所以列出
         // 可以做的改動。2026-11-12 實測，列出之後它會在做法後面補效果、替收穫加上理由，所以「不要自己編」寫了這兩項；
