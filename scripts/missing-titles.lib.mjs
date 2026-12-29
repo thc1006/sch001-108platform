@@ -1,5 +1,5 @@
 // contentChecks 宣告了 missingTitles 的主機：不存在的頁面回 200，標題是名單裡的字（#213）。
-// 頁面健康之後看標題，讀兩次都在名單裡才算失效。另外打同目錄的隨機路徑，讀兩次標題都不在名單裡，名單可能過期。
+// 頁面健康之後看標題，讀兩次都在名單裡才算失效。另外打同目錄的隨機路徑，讀兩次標題都不在名單裡，名單可能過期。驗證頁不算。
 // 判定是純函式，runMissingTitles 負責重讀與隨機路徑，網路由呼叫端給的 probeFn 處理。
 
 import { runProbes, classifyLink, isBlockedResult, describeResult, unverifiedBucket, canonicalHost } from './link-health.lib.mjs';
@@ -70,14 +70,14 @@ const offList = (check, r) => ok2(r) && pageTitle(r) !== null && !challenged(r) 
 // notHtml：2xx，但不是 HTML。
 const notHtml = (r) => ok2(r) && !r.bodySkipped && !isHtml(r);
 
-/** needsReread 判斷 r 不夠判斷、要用 TITLE_PROBE 重讀：不是 2xx、讀不到標題，或標題在名單裡。不是 HTML 的 2xx 不重讀。 */
+/** needsReread 判斷 r 不夠判斷、要用 TITLE_PROBE 重讀：不是 2xx、讀不到標題、是驗證頁，或標題在名單裡。不是 HTML 的 2xx 不重讀。 */
 export const needsReread = (check, r) => !offList(check, r) && !notHtml(r);
 
 const describeOnce = (check, r) => (ok2(r) && pageTitle(r) !== null ? `標題是 ${inertText(pageTitle(r).slice(0, 80))}` : describeResult(r));
 
 /**
  * judgeTitle 判定一個看標題的網址，回傳 { verdict, reason, bucket, notify }，欄位和 judgeContent 相同。
- * r 是主程式讀 16KB 的結果，標題讀得到又不在名單裡就是 healthy；其餘看 reread（TITLE_PROBE 重讀的結果，
+ * r 是主程式讀 16KB 的結果，標題讀得到、不在名單裡、不是驗證頁就是 healthy；其餘看 reread（TITLE_PROBE 重讀的結果，
  * 標題在名單裡的隔 TITLE_RECHECK.delayMs 再讀一次，reread.previous 是前一次）。兩次都是名單裡的標題才算 dead，只有一次的不通知。
  * 被壓縮、讀到上限還沒讀完 <title>、被位址政策擋下要通知，那代表標題檢查本身做不了。
  * @param {{missingTitles: string[]}} check @param {object} r @param {object|null|undefined} reread
@@ -111,7 +111,7 @@ export function judgeTitle(check, r, reread) {
 
 /**
  * judgeRandom 判定同目錄的隨機路徑，回傳 { state, reason }。state 是 listed（標題在名單裡）、stale（讀兩次都是 2xx、
- * 標題都不在名單裡，名單可能過期）或 other（沒打、不是 2xx、讀不到標題、只有一次不在名單裡），other 只寫進報告。
+ * 標題都不在名單裡，名單可能過期）或 other（沒打、不是 2xx、讀不到標題、驗證頁、只有一次不在名單裡），other 只寫進報告。
  * 預算用完沒打或沒再讀的加上 skipped。
  * @param {{missingTitles: string[]}} check @param {object|null} r
  */
