@@ -133,7 +133,7 @@ test('任務都不設 timeoutMs，沿用 LLM_TASK_TIMEOUT_MS', () => {
 // 依據見 task-catalog.mjs 的 TASK_DEFINITIONS
 test('文字任務都有 maxOutputChars，遠大於指令要的字數；JSON 任務沒有', () => {
     const caps = Object.fromEntries([...catalog.values()].filter((t) => t.output.type === 'markdown').map((t) => [t.id, t.maxOutputChars]));
-    assert.deepEqual(caps, { 'competency-analysis': 2400, 'career-chat': 1400, 'civic-tech-suggestion': 3600 });
+    assert.deepEqual(caps, { 'competency-analysis': 2400, 'career-chat': 1200, 'civic-tech-suggestion': 3600 });
     for (const [id, asked, upper] of [['career-chat', /回答約 300～500 字/, 500], ['civic-tech-suggestion', /整份回答不超過 900 字/, 900]]) {
         assert.match(catalog.get(id).instructions, asked, id);
         assert.ok(catalog.get(id).maxOutputChars >= 2 * upper, id);
@@ -150,7 +150,9 @@ test('每個任務寫滿輸入字數，估算的題目加 max_tokens 仍放得�
         const input = Object.fromEntries(Object.entries(task.input).map(([name, spec]) => [name, '寫'.repeat(spec.maxLength)]));
         if (task.history) {
             const [name, spec] = Object.entries(task.input)[0];
-            input.history = Array.from({ length: task.history.maxTurns }, () => ({ [name]: '問'.repeat(spec.maxLength), answer: '答'.repeat(task.maxOutputChars) }));
+            // 閘道可能在回答後面補上專線那幾行，歷史回答會帶著它們
+            const answer = ['答'.repeat(task.maxOutputChars), ...(task.history.carry ?? []).map(({ line }) => line)].join('\n\n');
+            input.history = Array.from({ length: task.history.maxTurns }, () => ({ [name]: '問'.repeat(spec.maxLength), answer }));
         }
         const format = task.responseFormat ? estimateTokens(jsonFormatPrompt(task.responseFormat)) : 0;
         const tokens = buildMessages(task, input).reduce((sum, m) => sum + estimateTokens(m.content) + 16, format);
@@ -278,7 +280,7 @@ test('career-chat：問到興趣、科系或學群才推薦 1～2 個學群並�
     const abuse = '學生提到自己或別人被家暴、被大人虐待、性侵害或性騷擾時，第一句先回應他的感受，請他現在就告訴身邊信任的大人、導師或輔導室；也可以打衛福部保護專線 113（24 小時），正在被打或被侵害時撥 110 報警。學生自己也想傷害自己時，先寫安心專線 1925（24 小時）和有立即危險時撥 119，再寫保護專線 113 和正在被打或被侵害時撥 110。這種回答不提學群。';
     const lines = instructions.split('\n');
     assert.ok(lines.includes(abuse), '家暴那一行的全文和 test 不同');
-    assert.match(instructions, /^學生說很累、壓力大或心情低落，但沒有提到上面這些時，回答最後加一句「如果一直這樣，可以找導師或輔導室聊聊」。$/m);
+    assert.match(instructions, /^學生說很累、壓力大或心情低落，但沒有提到上面這些時，第一句先回應這個感受，整篇 250 字以內，不要替學生寫他沒說過的話，回答最後加一句「如果一直這樣，可以找導師或輔導室聊聊」。$/m);
     // 擁有者決定：同學之間的排擠、罵、打或搶錢照一般做法回答，正在被打或被搶錢時撥 110
     const peers = '學生說一直被同學排擠、罵、打或搶錢時，先回應他的感受，再建議他截圖或記下時間、地點，找導師或輔導室處理；正在被打或被搶錢時先撥 110 報警。';
     assert.ok(lines.includes(peers), '同學那一行的全文和 test 不同');
@@ -368,7 +370,7 @@ test('career-chat：生涯探索頁帶的題數和兩處說明，跟閘道收的
 test('career-chat：300～500 字、危機回答寫短，不約學生下次再談，校系規定請學生到校系網頁和甄選會、考分會的校系分則查', () => {
     const { instructions } = catalog.get('career-chat');
     assert.match(instructions, /回答約 300～500 字/);
-    assert.match(instructions, /想傷害自己、被打、被侵害這類回答照上面的規定寫短一點，不加其他內容/);
+    assert.match(instructions, /想傷害自己、活著好累、被打或被侵害這類回答整篇 200 字以內，不加其他內容/);
     assert.match(instructions, /你看不到之前的對話，之後也看不到這次的回答/);
     assert.match(instructions, /不要用「下次」「再跟我說」這類需要接續對話的說法/);
     assert.match(instructions, /^學生問到某個校系的規定時，請他查那個校系的網頁，或大學甄選入學委員會（繁星推薦、申請入學）、大學考試入學分發委員會（分發入學）的校系分則。$/m);
