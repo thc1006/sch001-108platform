@@ -144,11 +144,14 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
         const question = 'abcdefghij'.repeat(30);
         await ask(page, question);
         const mine = messages(page).nth(1);
-        await expect(mine.locator('summary')).toHaveText(`${question.slice(0, 60)}…（看完整問題）`);
+        await expect(mine.locator('summary')).toHaveText(`看完整問題：${question.slice(0, 60)}…`);
         await expect(mine.locator('details p')).toBeHidden();
+        // 對話框自己會橫向捲，量整頁看不出泡泡超出
+        const overflow = () => page.locator('#chat-window').evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect(await overflow()).toBe(0);
         await mine.locator('summary').click();
         await expect(mine.locator('details p')).toHaveText(question);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+        expect(await overflow()).toBe(0);
     });
 
     test('取消之後可以把上一題放回輸入框；開始打下一題按鈕就收起來', async ({ page }) => {
@@ -173,6 +176,15 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
         await progress(page).getByRole('button', { name: '取消' }).click();
         await expect(restore).toBeVisible();
         await input.pressSequentially('換一題');
+        await expect(restore).toBeHidden();
+        // 清掉之後還拿得回上一題
+        await input.fill('');
+        await expect(restore).toBeVisible();
+        // 送出下一題之後，上一題的按鈕不再回來
+        await ask(page, '要考什麼？');
+        await expect(restore).toBeHidden();
+        await input.fill('a');
+        await input.fill('');
         await expect(restore).toBeHidden();
     });
 

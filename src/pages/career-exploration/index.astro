@@ -462,7 +462,7 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
             const details = document.createElement('details');
             details.className = message.text.className;
             const summary = document.createElement('summary');
-            summary.textContent = chars.slice(0, 60).join('') + '…（看完整問題）';
+            summary.textContent = '看完整問題：' + Array.from(question.replace(/\s+/g, ' ')).slice(0, 60).join('') + '…';
             const full = document.createElement('p');
             full.textContent = question;
             details.append(summary, full);
@@ -525,6 +525,7 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
             // 回答送達前不清除，免得清掉之後又冒出上一題的回答
             chatReset.hidden = true;
             chatRestore.hidden = true;
+            unanswered = '';
             // 現在就交回輸入框：等回答到了才搬，VoiceOver 可能漏唸回答（WebKit bug 222190）。
             chatInput.focus();
 
@@ -617,6 +618,7 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
                 }
                 unanswered = question;
                 chatRestore.hidden = chatInput.value.trim() !== '';
+                if (!chatRestore.hidden) announceChat('可以按「把上一題放回輸入框」拿回上一題。');
             } finally {
                 if (drawDraft) drawDraft.cancel();
                 // 要等的期間也不顯示「重新開始對話」：按下去會把要等多久的訊息清掉
@@ -636,18 +638,18 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
         }
 
         chatSubmit.addEventListener('click', handleChatSubmit);
-        // 先移焦點再藏按鈕，焦點才不會掉到 <body>
         chatRestore.addEventListener('click', () => {
             chatInput.value = unanswered;
-            // 程式設值不會觸發 input：之前「請先輸入」的提示與 aria-invalid 要一起收掉
+            chatInput.focus();
+            // 程式設值不會觸發 input：按鈕、「請先輸入」的提示與 aria-invalid 要一起收掉。
+            // 焦點移走之後才觸發，按鈕才不會帶著焦點被藏起來
             chatInput.dispatchEvent(new Event('input'));
             chatInputError.hidden = true;
-            chatInput.focus();
-            chatRestore.hidden = true;
+            announceChat('');
         });
-        // 學生開始打下一題就收起來，按下去才不會蓋掉正在打的字
+        // 框裡有字就收起來，按下去才不會蓋掉正在打的字；清空了再拿出來
         chatInput.addEventListener('input', () => {
-            if (chatInput.value) chatRestore.hidden = true;
+            chatRestore.hidden = !unanswered || chatInput.value.trim() !== '';
         });
         // 清掉記住的問答和畫面上的訊息，只留招呼。先移焦點再藏按鈕，焦點才不會掉到 <body>
         chatReset.addEventListener('click', () => {
@@ -656,6 +658,7 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
             chatInput.focus();
             chatReset.hidden = true;
             chatRestore.hidden = true;
+            unanswered = '';
             announceChat('已清除對話，AI 不記得前面的問答了。');
         });
         // 用注音、倉頡選字時按 Enter 是確定選字，不能送出。結束選字的那個 keydown 在 Safari 的
