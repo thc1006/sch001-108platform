@@ -22,13 +22,13 @@
  *   LLM_CONTEXT_TOKENS      模型的 context 長度（預設 32768，qwen3.8-flash-next 的值）
  *   LLM_SEND_RESPONSE_FORMAT  JSON 任務要不要送 response_format，1 送、0 不送（預設 0）
  *   LLM_MAX_ROUNDS          被截斷時連同第一輪最多跑幾輪（預設 3）
- *   LLM_TASK_TIMEOUT_MS     一個任務所有輪合計的時限（預設 900000 = 15 分鐘）
+ *   LLM_TASK_TIMEOUT_MS     一個任務所有輪合計的時限（預設 1200000 = 20 分鐘）
  *   LLM_IDLE_TIMEOUT_MS     上游多久沒有進展就當成卡死（預設 180000，上限 300000）。收到標頭之前看有沒有
  *                           回應，之後看有沒有送來思考、正文或 usage
  *
  * 預設的輪數與時限是一起選的：被截斷的那一輪一定用滿 LLM_MAX_TOKENS（預設 16384 tokens），以實測約
- * 55 tokens/s（qwen3.8-flash-next）計一輪約 5 分鐘，3 輪都寫滿約 15 分鐘，所以預設 15 分鐘。接續輪不思考，
- * 實際上短得多。
+ * 55 tokens/s（qwen3.8-flash-next）計一輪約 5 分鐘，3 輪都寫滿約 15 分鐘；WinLab 忙時每一輪的第一個位元組
+ * 還要等一兩分鐘，所以預設 20 分鐘。
  * 輪數或 LLM_MAX_TOKENS 調高時，任務時限與 SHUTDOWN_GRACE_MS 要跟著調。
  */
 import { readFileSync } from 'node:fs';
@@ -50,7 +50,7 @@ export const MAX_IDLE_TIMEOUT_MS = 300_000;
 
 // 前端（public/shared/platform-ai.js 的 DEFAULT_TASK_TIMEOUT_MS）等一個任務最多這麼久。閘道的映像檔裡
 // 沒有那個檔案，這裡抄一份，兩邊是否相同由 test/source-hygiene.test.mjs 檢查
-export const FRONTEND_TASK_TIMEOUT_MS = 20 * 60 * 1000;
+export const FRONTEND_TASK_TIMEOUT_MS = 35 * 60 * 1000;
 
 // 貼上 key 時常夾帶的零寬字元（ZWSP、ZWNJ、ZWJ、WORD JOINER、BOM）：key 本身不會有這些字，
 // 在哪裡都清掉。一律寫成跳脫序列：直接寫字元本體的話畫面上看不見，被編輯器正規化掉也沒人發現
@@ -210,7 +210,7 @@ export function loadLlmConfig(env = process.env, { warn = (msg) => console.warn(
         // 也照算。不送時格式要求由 generate.mjs 附上、結果由閘道驗證。換到有文法限制的引擎時設 1
         sendResponseFormat: toInt(env, 'LLM_SEND_RESPONSE_FORMAT', 0, 0, 1, warn) === 1,
         // setTimeout 最多 2^31-1 毫秒，超過會變成馬上觸發
-        taskTimeoutMs: toInt(env, 'LLM_TASK_TIMEOUT_MS', 900_000, 10_000, 2_147_483_647, warn),
+        taskTimeoutMs: toInt(env, 'LLM_TASK_TIMEOUT_MS', 1_200_000, 10_000, 2_147_483_647, warn),
         idleTimeoutMs: toInt(env, 'LLM_IDLE_TIMEOUT_MS', 180_000, 1_000, MAX_IDLE_TIMEOUT_MS, warn),
     };
 }
@@ -309,8 +309,8 @@ function toBlockSources(env, name, warn) {
  *                         請求（同一人的所有 key 合計），多送的立刻回 429
  *   LLM_MAX_QUEUE         最多排幾個（預設 4）。名額只有 1 個，一個任務約 1 到 5 分鐘，
  *                         排得再後面大多會先等到 QUEUE_TIMEOUT_MS
- *   QUEUE_TIMEOUT_MS      最多排多久（預設 240000 = 4 分鐘）。WinLab 忙的時候，進行中的任務光等
- *                         第一個位元組就要一兩分鐘，排隊的人要等得比這久才輪得到
+ *   QUEUE_TIMEOUT_MS      最多排多久（預設 600000 = 10 分鐘）。一個任務思考滿額時約 5 分鐘，排在
+ *                         後面的人要等得比這久才輪得到
  *   RATE_LIMIT_WINDOW_MS  每個來源的計數窗口（預設 600000 = 10 分鐘）
  *   RATE_LIMIT_MAX        每個來源在窗口內最多開始幾個任務（預設 100）。學校的整間教室、甚至
  *                         整個學校共用一個對外 IP，這個數字是整個網路一起用的；沒用到 GPU 的
@@ -330,7 +330,7 @@ function toBlockSources(env, name, warn) {
  *   HEARTBEAT_MS          SSE 心跳間隔（預設 15000，上限 30000）。前端（public/shared/platform-ai.js
  *                         的 IDLE_TIMEOUT_MS）連續 60 秒沒收到任何位元組就當成斷線，心跳一放慢，
  *                         正常進行中的任務就會被當成斷線；兩邊要一起改
- *   SHUTDOWN_GRACE_MS     關機時等進行中任務的上限（預設 900000 = 15 分鐘）。要不小於 LLM_TASK_TIMEOUT_MS：
+ *   SHUTDOWN_GRACE_MS     關機時等進行中任務的上限（預設 1200000 = 20 分鐘）。要不小於 LLM_TASK_TIMEOUT_MS：
  *                         換版時進行中的任務才做得完，不會做到一半被中止（WinLab 忙的時候第一個位元組
  *                         要等 80 秒以上，3 輪都寫滿約 15 分鐘）。k3s 的 terminationGracePeriodSeconds 要比它
  *                         再多出 preStop 與收尾的時間（中止後送出錯誤 1 秒、等上傳中的請求最多 5 秒）
@@ -360,7 +360,7 @@ export function loadServerConfig(env = process.env, { warn = (msg) => console.wa
         trustedProxies,
         concurrency: toInt(env, 'LLM_CONCURRENCY', 1, 1, 8, warn),
         maxQueue: toInt(env, 'LLM_MAX_QUEUE', 4, 0, 1000, warn),
-        queueTimeoutMs: toInt(env, 'QUEUE_TIMEOUT_MS', 240_000, 1_000, 2_147_483_647, warn),
+        queueTimeoutMs: toInt(env, 'QUEUE_TIMEOUT_MS', 600_000, 1_000, 2_147_483_647, warn),
         rateLimitWindowMs: toInt(env, 'RATE_LIMIT_WINDOW_MS', 600_000, 1_000, 2_147_483_647, warn),
         // 每筆紀錄是一個時間戳；上限太大等於讓單一來源佔掉可觀的記憶體
         rateLimitMax: toInt(env, 'RATE_LIMIT_MAX', 100, 1, 1_000, warn),
@@ -370,7 +370,7 @@ export function loadServerConfig(env = process.env, { warn = (msg) => console.wa
         blockSources: toBlockSources(env, 'AI_BLOCK_SOURCES', warn),
         bodyTimeoutMs: toInt(env, 'BODY_TIMEOUT_MS', 10_000, 1_000, 120_000, warn),
         heartbeatMs: toInt(env, 'HEARTBEAT_MS', 15_000, 1_000, 30_000, warn),
-        shutdownGraceMs: toInt(env, 'SHUTDOWN_GRACE_MS', 900_000, 0, 2_147_483_647, warn),
+        shutdownGraceMs: toInt(env, 'SHUTDOWN_GRACE_MS', 1_200_000, 0, 2_147_483_647, warn),
         logLevel,
     };
 }

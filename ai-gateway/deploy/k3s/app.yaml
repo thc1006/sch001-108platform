@@ -10,7 +10,7 @@ spec:
   replicas: 1
   # build-image.sh 只留各 ReplicaSet 用的映像檔，舊的只留一個，undo 也只退一版
   revisionHistoryLimit: 1
-  # ready 後 10 秒內程序就結束的新 pod 不算可用，舊的不會進入最多 920 秒的收尾
+  # ready 後 10 秒內程序就結束的新 pod 不算可用，舊的不會進入最多 1220 秒的收尾
   minReadySeconds: 10
   # 先起新的、新的可用才讓舊的收尾：換版期間不中斷。代價是重疊的那幾分鐘，兩版合計最多
   # 2×LLM_CONCURRENCY 個並行，超過 WinLab 每人 1 個的上限；撞到 429 的任務由續寫引擎等一下重送
@@ -30,9 +30,9 @@ spec:
       automountServiceAccountToken: false
       # 閘道不讀命名空間裡各 Service 的環境變數（AI_GATEWAY_SERVICE_HOST 之類），不用注入
       enableServiceLinks: false
-      # preStop 5 秒 + 進行中的任務最多 900 秒（SHUTDOWN_GRACE_MS，不小於任務時限
+      # preStop 5 秒 + 進行中的任務最多 1200 秒（SHUTDOWN_GRACE_MS，不小於任務時限
       # LLM_TASK_TIMEOUT_MS）+ 餘裕
-      terminationGracePeriodSeconds: 920
+      terminationGracePeriodSeconds: 1220
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -75,7 +75,7 @@ spec:
             - name: TRUSTED_PROXIES
               value: "10.42.0.1/32"
             - name: SHUTDOWN_GRACE_MS
-              value: "900000"
+              value: "1200000"
             - name: LOG_LEVEL
               value: info
             # IPv6 用戶端取多長的前綴當成同一個來源（預設 64，範圍 32～128）
@@ -102,7 +102,7 @@ spec:
             # 重啟會讓進行中的 xhigh 任務全部白做：連續 3 次、每次等 5 秒都沒回應才算卡死
             timeoutSeconds: 5
             failureThreshold: 3
-            # 卡死被砍時不用等上面給換版用的 920 秒
+            # 卡死被砍時不用等上面給換版用的 1220 秒
             terminationGracePeriodSeconds: 10
           lifecycle:
             # 收到 SIGTERM 前先等 5 秒：Service 撤掉這個 pod 的端點需要一點時間，
@@ -117,7 +117,7 @@ spec:
               drop: ["ALL"]
           # 節點記憶體吃緊時，用量超過 request 的 pod 先被驅逐，進行中的任務全部白做。
           # request 取 server.mjs 在 MAX_BODY_READS、MAX_BODY_BYTES 旁記的實測 RSS 高點，再留一點。
-          # 磁碟只用到 kubelet 輪替的 log：預設每個容器最多 5 個 10Mi 的檔。超過 limit 會立即驅逐，不走 920 秒的收尾
+          # 磁碟只用到 kubelet 輪替的 log：預設每個容器最多 5 個 10Mi 的檔。超過 limit 會立即驅逐，不走 1220 秒的收尾
           resources:
             requests:
               cpu: 50m

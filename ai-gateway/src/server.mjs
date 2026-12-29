@@ -275,7 +275,7 @@ export function createBodyBuffer(limit) {
 }
 
 // timeoutMs：收完 body 的期限，自己計時。Node 的 requestTimeout 在 server.close() 之後就不再
-// 檢查，而關機的寬限期（SHUTDOWN_GRACE_MS）預設長達 15 分鐘。read.take(n) 記下收到的位元組，
+// 檢查，而關機的寬限期（SHUTDOWN_GRACE_MS）預設長達 20 分鐘。read.take(n) 記下收到的位元組，
 // 全站的預算（MAX_BODY_BYTES）放不下時回傳 false；read.evict() 讓位給新請求。兩者都以 503 結束
 function readBody(req, limit, timeoutMs, read) {
     return new Promise((resolve, reject) => {

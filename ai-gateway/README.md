@@ -89,7 +89,7 @@ manifest 要先 commit。腳本不 commit，也不還原 `app.yaml`；結束後�
 各 ReplicaSet 用的和還有 pod 在用的映像檔；在換版前停下或清到一半失敗時，舊版可能以 `<none>` 留著，
 用 `sudo k3s crictl images` 與 `buildah images` 找出來手動刪。
 
-舊 pod 收到刪除之後，會把進行中的任務做完才結束，最多 920 秒。這段期間再換版，舊 pod、目前的
+舊 pod 收到刪除之後，會把進行中的任務做完才結束，最多 1220 秒。這段期間再換版，舊 pod、目前的
 pod 和新 pod 合計最多 3 個並行，超過 WinLab 每人 1 個的上限。所以腳本遇到還在收尾的 pod 會列出來
 並停下，等它們從 `get pods` 消失再執行。`rollout restart`、`rollout undo` 與
 `set env` 不經過這個檢查，執行前先跑 `ai-gateway/deploy/k3s/terminating-pods.sh`。等不了的時候在兩支腳本

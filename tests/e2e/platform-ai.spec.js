@@ -1530,15 +1530,15 @@ test.describe('PlatformAI 共用 module', () => {
             expect(r).toEqual({ infinity: 'ok', overflow: 'ok' });
         });
 
-        // 心跳不斷時，能讓任務停下來的只剩總時限：要比閘道的排隊加生成（4 + 15 分鐘）更長
-        test('預設總時限是 20 分鐘：心跳不斷時 19 分 50 秒仍在進行，20 分 01 秒才 TimeoutError', async ({ page }) => {
+        // 心跳不斷時，能讓任務停下來的只剩總時限：要比閘道的排隊加生成（10 + 20 分鐘）更長
+        test('預設總時限是 35 分鐘：心跳不斷時 34 分 50 秒仍在進行，35 分 01 秒才 TimeoutError', async ({ page }) => {
             await pauseClock(page);
             await page.evaluate(() => {
-                window.__installFakeGateway({ chunks: [__sse('accepted', { requestId: 'req-20m', task: 't' })], heartbeatMs: 15_000 });
+                window.__installFakeGateway({ chunks: [__sse('accepted', { requestId: 'req-35m', task: 't' })], heartbeatMs: 15_000 });
                 window.__outcome = null;
                 __settle(PlatformAI.runTask('t', { a: 'b' })).then((r) => { window.__outcome = r; });
             });
-            await page.clock.runFor(19 * 60_000 + 50_000);
+            await page.clock.runFor(34 * 60_000 + 50_000);
             expect(await page.evaluate(() => ({ outcome: window.__outcome, aborted: window.__gateway.aborted })))
                 .toEqual({ outcome: null, aborted: false });
             await page.clock.runFor(11_000);
@@ -1560,7 +1560,7 @@ test.describe('PlatformAI 共用 module', () => {
             expect(await page.evaluate(() => window.__gateway.aborted)).toBe(true);
         });
 
-        // 封包被丟掉、中間的代理掛住：閘道一收到請求就會回標頭，等不到就是連不上，不必等 20 分鐘
+        // 封包被丟掉、中間的代理掛住：閘道一收到請求就會回標頭，等不到就是連不上，不必等 35 分鐘
         test('連回應標頭都等不到 → 一分鐘後 network（連不上），並中止請求', async ({ page }) => {
             await pauseClock(page);
             await page.evaluate(() => {

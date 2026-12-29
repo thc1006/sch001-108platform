@@ -31,7 +31,7 @@ function withKeyFile(contents, fn) {
     }
 }
 
-test('預設值：xhigh、16384、32768 context、3 輪、15 分鐘', () => {
+test('預設值：xhigh、16384、32768 context、3 輪、20 分鐘', () => {
     const { config, warnings } = load({});
     assert.deepEqual(warnings, []);
     assert.deepEqual(config, {
@@ -44,7 +44,7 @@ test('預設值：xhigh、16384、32768 context、3 輪、15 分鐘', () => {
         contextTokens: 32768,
         maxRounds: 3,
         sendResponseFormat: false,
-        taskTimeoutMs: 900_000,
+        taskTimeoutMs: 1_200_000,
         idleTimeoutMs: 180_000,
     });
     assert.equal(DEFAULT_MAX_TOKENS, 16384);
@@ -106,7 +106,7 @@ test('整數的上下界：剛好在界上接受，超出一格就退回預設',
         ['LLM_MAX_TOKENS', 'maxTokens', 1, 16_384, 16_384],
         ['LLM_MAX_ROUNDS', 'maxRounds', 1, 8, 3],
         ['LLM_CONTEXT_TOKENS', 'contextTokens', 4096, 1_048_576, 32768],
-        ['LLM_TASK_TIMEOUT_MS', 'taskTimeoutMs', 10_000, 2_147_483_647, 900_000],
+        ['LLM_TASK_TIMEOUT_MS', 'taskTimeoutMs', 10_000, 2_147_483_647, 1_200_000],
         ['LLM_IDLE_TIMEOUT_MS', 'idleTimeoutMs', 1_000, 300_000, 180_000],
     ];
     for (const [name, key, min, max, fallback] of cases) {
