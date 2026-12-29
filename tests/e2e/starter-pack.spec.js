@@ -217,8 +217,8 @@ test.describe('自主學習頁：學習啟動包（starter-pack 任務）', () =
         expect(ratio).toBeGreaterThanOrEqual(4.5);
     });
 
-    test('輸入框最多 200 字，與閘道的任務規格相同', async ({ page }) => {
-        await expect(page.locator('#coachInput')).toHaveAttribute('maxlength', '200');
+    test('輸入框最多 500 字，與閘道的任務規格相同', async ({ page }) => {
+        await expect(page.locator('#coachInput')).toHaveAttribute('maxlength', '500');
     });
 
     // 結果有標題與清單，整段放進 live region 會被唸成一長串、聽不出結構

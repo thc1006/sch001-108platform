@@ -262,10 +262,10 @@ for (const p of PAGES) {
             await expect(button).toBeFocused();
         });
 
-        test('輸入框最多 2000 字（與閘道的任務規格相同），下方寫著這個上限；有無障礙名稱，上限說明是它的描述', async ({ page }) => {
-            const LIMIT_TEXT = '最多 2000 字，超過的部分貼不進來。';
+        test('輸入框最多 5000 字（與閘道的任務規格相同），下方寫著這個上限；有無障礙名稱，上限說明是它的描述', async ({ page }) => {
+            const LIMIT_TEXT = '最多 5000 字，超過的部分貼不進來。';
             const input = page.locator('#reflectionInput');
-            await expect(input).toHaveAttribute('maxlength', '2000');
+            await expect(input).toHaveAttribute('maxlength', '5000');
             await expect(input).toHaveAccessibleName('你的心得反思');
             await expect(input).toHaveAccessibleDescription(LIMIT_TEXT);
             // 被 aria-describedby 指到的元素就算隱藏了，描述也照樣算得出來，所以另外檢查看不看得到。

@@ -227,9 +227,9 @@ test.describe('選題靈感頁：AI 個人化發想（topic-ideas 任務）', ()
         await expect(button).toBeFocused();
     });
 
-    test('輸入框最多 100 字（與閘道的任務規格相同），有無障礙名稱', async ({ page }) => {
+    test('輸入框最多 300 字（與閘道的任務規格相同），有無障礙名稱', async ({ page }) => {
         const input = page.locator('#ideaInput');
-        await expect(input).toHaveAttribute('maxlength', '100');
+        await expect(input).toHaveAttribute('maxlength', '300');
         await expect(input).toHaveAccessibleName('你的興趣關鍵字');
     });
 

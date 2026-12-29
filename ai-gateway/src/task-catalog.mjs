@@ -59,7 +59,7 @@ function studyPlanTask(id, weeks) {
     return {
         id,
         input: {
-            topic: { label: '自主學習主題', maxLength: 100 },
+            topic: { label: '自主學習主題', maxLength: 300 },
         },
         instructions: [
             `請依學生的「自主學習主題」，設計一份為期 ${weeks} 週的自主學習計畫大綱：`,
@@ -155,7 +155,7 @@ export const TASK_DEFINITIONS = [
         // 高中生不用花錢就找得到的。
         id: 'starter-pack',
         input: {
-            topic: { label: '初步想法', maxLength: 200 },
+            topic: { label: '初步想法', maxLength: 500 },
         },
         instructions: [
             '請為一位想自主學習的學生，依他的「初步想法」寫一份「學習啟動包」：',
@@ -194,7 +194,7 @@ export const TASK_DEFINITIONS = [
         // 開頭的角色設定留著：2026-11-05 WinLab 實測，拿掉之後 reasoning tokens 平均多了約四成。
         id: 'competency-analysis',
         input: {
-            experience: { label: '活動經驗', maxLength: 1000 },
+            experience: { label: '活動經驗', maxLength: 3000 },
         },
         temperature: 0.5,
         instructions: [
@@ -214,7 +214,7 @@ export const TASK_DEFINITIONS = [
         // 追問時帶前幾輪的問答（history），第一題照舊單獨回答。
         id: 'career-chat',
         input: {
-            question: { label: '問題', maxLength: 200 },
+            question: { label: '問題', maxLength: 1000 },
         },
         instructions: [
             '請回答學生的「問題」。',
@@ -290,7 +290,7 @@ export const TASK_DEFINITIONS = [
         // 開頭的角色設定留著：2026-11-05 WinLab 實測，拿掉之後 reasoning tokens 平均從約 3800 變成約 6800 到 8900。
         id: 'star-analysis',
         input: {
-            reflection: { label: '心得反思', maxLength: 2000 },
+            reflection: { label: '心得反思', maxLength: 5000 },
         },
         instructions: [
             '你是一位專業的學習歷程檔案顧問。請根據 STAR 原則（Situation 情境、Task 任務、Action 行動、Result 結果），分析這位高中生寫的「心得反思」：',
@@ -331,7 +331,7 @@ export const TASK_DEFINITIONS = [
         // 開頭的角色設定留著：2026-11-05 WinLab 實測，拿掉之後 reasoning tokens 平均多了約四成。
         id: 'civic-tech-suggestion',
         input: {
-            interest: { label: '興趣或關心的議題', maxLength: 300 },
+            interest: { label: '興趣或關心的議題', maxLength: 1000 },
         },
         instructions: [
             '你是「台灣教育處方籤」平台的 AI 探索助手，正在協助一位台灣高中生找到適合的公民科技專案作為自主學習主題。',
@@ -359,7 +359,7 @@ export const TASK_DEFINITIONS = [
         // resource_type 先列出頁面「資源類型」篩選的類型，名稱和頁面一致，test/task-catalog.test.mjs 比對。
         id: 'learning-path',
         input: {
-            topic: { label: '學習主題', maxLength: 100 },
+            topic: { label: '學習主題', maxLength: 300 },
         },
         instructions: [
             '請為一位想自主學習的台灣高中生，依他的「學習主題」規劃一份剛好 4 個步驟的學習路徑（learning_path），步驟依學習的先後順序排列。每個步驟包含：',
@@ -405,7 +405,7 @@ export const TASK_DEFINITIONS = [
         // 1577 → 1623，最多 1737。
         id: 'topic-ideas',
         input: {
-            interests: { label: '興趣關鍵字', maxLength: 100 },
+            interests: { label: '興趣關鍵字', maxLength: 300 },
         },
         instructions: [
             '你是一位專業的台灣高中教育顧問，專長是引導學生進行自主學習。請根據學生提供的「興趣關鍵字」，為他發想 3 個具體、高中生做得到的跨領域自主學習主題，放在 ideas 裡。每個主題包含：',

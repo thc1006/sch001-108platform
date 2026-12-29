@@ -401,14 +401,14 @@ test.describe('公民科技專案頁：讓 AI 幫你挑（civic-tech-suggestion 
         await expect(results.locator('*')).toHaveCount(0);
     });
 
-    test('輸入框最多 300 字（與閘道的任務規格相同），有無障礙名稱；字數「n / 300」是輸入框的描述，跟著更新', async ({ page }) => {
+    test('輸入框最多 1000 字（與閘道的任務規格相同），有無障礙名稱；字數「n / 1000」是輸入框的描述，跟著更新', async ({ page }) => {
         const input = page.locator('#ai-interest-input');
-        await expect(input).toHaveAttribute('maxlength', '300');
+        await expect(input).toHaveAttribute('maxlength', '1000');
         await expect(input).toHaveAccessibleName('你的興趣或關心的議題');
-        await expect(input).toHaveAccessibleDescription('0 / 300');
+        await expect(input).toHaveAccessibleDescription('0 / 1000');
         await input.fill('環境保護');
-        await expect(page.locator('#ai-char-count')).toHaveText('4 / 300');
-        await expect(input).toHaveAccessibleDescription('4 / 300');
+        await expect(page.locator('#ai-char-count')).toHaveText('4 / 1000');
+        await expect(input).toHaveAccessibleDescription('4 / 1000');
     });
 
     // 進度區塊與草稿一直在變，放進 live region 就會一直被唸；WebKit 連計時器的 aria-live="off" 也不理會。
