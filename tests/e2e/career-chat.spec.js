@@ -857,6 +857,16 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
         await expect.poll(() => chatWindow.evaluate((el) => el.scrollTop)).toBe(0);
     });
 
+    test('回答比對話視窗高時，完成後停在回答開頭，不用往回捲', async ({ page }) => {
+        await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
+        const long = Array.from({ length: 30 }, (_, i) => `第 ${i + 1} 行`).join('\n');
+        await ask(page, '我喜歡電腦');
+        await push(page, done(long));
+        await expect(messages(page).nth(2)).toContainText('第 30 行');
+        const gap = () => messages(page).nth(2).evaluate((el) => Math.abs(el.getBoundingClientRect().top - document.getElementById('chat-window').getBoundingClientRect().top));
+        await expect.poll(gap).toBeLessThan(2);
+    });
+
     test('送出時捲到底；學生往上捲去看舊訊息時，新的片段與完成的回答不把他拉回底部', async ({ page }) => {
         await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
         const chatWindow = page.locator('#chat-window');
