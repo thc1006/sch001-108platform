@@ -141,9 +141,7 @@ const CHAT_CARRY = [
 /**
  * TASK_DEFINITIONS 是正式上線的任務，server.mjs 啟動時交給 createCatalog 逐一檢查。
  * 任務都不設 timeoutMs，沿用 LLM_TASK_TIMEOUT_MS。時限從拿到名額就開始算，要容得下 WinLab 忙時等第一個
- * 位元組的 2 分鐘。xhigh 的思考長度變化很大，2026-10-23 經正式閘道實測，同一題 career-chat 是 40.1 秒和
- * 145.8 秒；思考寫滿一輪、接到第二輪的 civic-tech-suggestion 是 218.9 秒。145.8 秒與 218.9 秒加上 2 分鐘
- * 都超過 QUEUE_TIMEOUT_MS，不超過它的時限會切掉正常的請求。
+ * 位元組的 2 分鐘和思考寫滿的一輪（max_tokens 16384 時約 5 分鐘），不超過它的時限會切掉正常的請求。
  * 文字任務的 maxOutputChars 是指令寫的字數上限的 4 倍。competency-analysis 的指令沒寫字數，2026-10-23 經
  * 正式閘道的 8 次回答是 188～232 字，最長 232 字的 4 倍約 930，取 1000。
  */

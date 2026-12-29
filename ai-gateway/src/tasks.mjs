@@ -349,7 +349,8 @@ export function validateInput(task, raw, { verify } = {}) {
 
 /**
  * 組成送給模型的訊息。boundary 預設每次隨機產生；測試可以指定。
- * 標記的說明放在 system 訊息最後面：前面共用的部分每次都一樣，vLLM 的 prefix cache 才吃得到。
+ * 標記的說明放在指令後面：前面共用的部分每次都一樣，prefix cache 才吃得到。JSON 任務不送
+ * response_format 時，generate.mjs 會把格式要求接在更後面。
  */
 export function buildMessages(task, input, { boundary = randomBytes(6).toString('hex') } = {}) {
     const tag = `資料-${boundary}`;
