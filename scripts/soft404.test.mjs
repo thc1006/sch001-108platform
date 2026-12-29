@@ -240,6 +240,14 @@ test('judgeSoft404：隨機路徑落在驗證頁或防火牆頁時不比', () =>
     assert.deepEqual(judgeSoft404(url, { ...r, redirects: [] }, r200('https://x.test/landing', page('首頁')), TOKEN).dead, [], '網址沒有轉址時不比');
 });
 
+test('judgeSoft404：整個標題是「请稍候」，後面只接刪節號，才算驗證頁', () => {
+    const url = 'https://x.test/a/b';
+    const r = r200('https://x.test/landing', page('首頁'));
+    const rules = (title) => judgeSoft404(url, r, r200('https://x.test/landing', page(title)), TOKEN).dead.map((d) => d.rule);
+    for (const title of ['请稍候…', '请稍候...', '请稍候', '请稍候&hellip;', '请稍候&#8230;', '请稍候&#x2026;']) assert.deepEqual(rules(title), [], title);
+    for (const title of ['请稍候跳轉首頁', '找不到，请稍候…']) assert.deepEqual(rules(title), [4], title);
+});
+
 test('judgeSoft404：第 1 條只豁免起點本來就有的錯誤頁那一段，查詢字串不豁免', () => {
     const at = (from, to) => judgeSoft404(from, r200(to, page('首頁'), [{ status: 301, to }]), null, TOKEN).dead.map((d) => d.rule);
     assert.deepEqual(at('https://x.test/a/b', 'https://x.test/a/b?aspxerrorpath=/a/b'), [1]);

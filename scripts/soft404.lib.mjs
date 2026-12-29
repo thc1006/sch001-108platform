@@ -21,7 +21,7 @@ const ERROR_PATH = /(^|\/)(404|500|50x|error\d*|errors?|err|page-?not-?found|pag
 const ERROR_TITLE = /(?:^|[^\w\s]\s*|(?:error|錯誤|status)\s*[:：]?\s*)404\b|(?:^|[^\w\s]\s*|(?:page|file)\s+)not\s*found\b|找不到(?:此|該|這個|您要的|你要的)?(?:網頁|頁面)|查無(?:此|該)?(?:網頁|頁面|頁)|頁面不存在|已無相關|網頁錯誤\s*[:：(（]?\s*\d{3}/i;
 const ERROR_TITLE_ONLY = /^\s*error\s*(?:$|[|｜:：\-–])/i;
 // coursemap.aca.ntu.edu.tw 的 F5 回 Request Rejected，Khan 一度回 Client Challenge，arch.thu.edu.tw 對 GitHub 的機器回请稍候，都是 2xx。
-export const CHALLENGE_TITLE = /request rejected|client challenge|just a moment|attention required|access denied|请稍候/i;
+export const CHALLENGE_TITLE = /request rejected|client challenge|just a moment|attention required|access denied|^请稍候(?:[.…]|&hellip;|&#8230;|&#x2026;)*$/i;
 
 /** newToken 回傳一次健檢共用的隨機字串，放進每個目錄的隨機路徑。 */
 export const newToken = () => `sch001-linkcheck-${randomBytes(6).toString('hex')}`;
