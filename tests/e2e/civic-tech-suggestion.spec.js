@@ -405,10 +405,10 @@ test.describe('公民科技專案頁：讓 AI 幫你挑（civic-tech-suggestion 
         const input = page.locator('#ai-interest-input');
         await expect(input).toHaveAttribute('maxlength', '1000');
         await expect(input).toHaveAccessibleName('你的興趣或關心的議題');
-        await expect(input).toHaveAccessibleDescription('0 / 1000');
+        await expect(input).toHaveAccessibleDescription('0 / 1000 字');
         await input.fill('環境保護');
-        await expect(page.locator('#ai-char-count')).toHaveText('4 / 1000');
-        await expect(input).toHaveAccessibleDescription('4 / 1000');
+        await expect(page.locator('#ai-char-count')).toHaveText('4 / 1000 字');
+        await expect(input).toHaveAccessibleDescription('4 / 1000 字');
     });
 
     // 進度區塊與草稿一直在變，放進 live region 就會一直被唸；WebKit 連計時器的 aria-live="off" 也不理會。

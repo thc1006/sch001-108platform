@@ -375,10 +375,10 @@ test.describe('核心素養對照表：AI 對照核心素養（competency-analys
         const input = page.locator('#ai-input');
         await expect(input).toHaveAttribute('maxlength', '3000');
         await expect(input).toHaveAccessibleName('你的活動經驗');
-        await expect(input).toHaveAccessibleDescription('最多 3000 字');
+        await expect(input).toHaveAccessibleDescription('最多 3000 字，超過的部分貼不進來。');
         const hint = page.locator(`#${await input.getAttribute('aria-describedby')}`);
         await expect(hint).toBeVisible();
-        await expect(hint).toHaveText('最多 3000 字');
+        await expect(hint).toHaveText('最多 3000 字，超過的部分貼不進來。');
     });
 
     // WebKit 會把 live region 裡任何子孫的變化送給 VoiceOver，子孫的 aria-live="off" 擋不住，
