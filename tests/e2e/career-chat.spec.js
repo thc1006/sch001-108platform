@@ -867,6 +867,17 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
         await expect.poll(gap).toBeLessThan(2);
     });
 
+    test('很長的部分回答之後出錯，捲到底讓錯誤訊息看得到', async ({ page }) => {
+        await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
+        const long = Array.from({ length: 30 }, (_, i) => `第 ${i + 1} 行`).join('\n');
+        const chatWindow = page.locator('#chat-window');
+        await ask(page, '我喜歡電腦');
+        await push(page, delta(long));
+        await push(page, sse('error', { code: 'upstream', message: 'AI 服務暫時出錯' }));
+        await expect(chatWindow).toContainText('AI 服務暫時出錯');
+        await expect.poll(() => chatWindow.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight < 4)).toBe(true);
+    });
+
     test('送出時捲到底；學生往上捲去看舊訊息時，新的片段與完成的回答不把他拉回底部', async ({ page }) => {
         await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
         const chatWindow = page.locator('#chat-window');
