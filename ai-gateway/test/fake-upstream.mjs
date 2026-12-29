@@ -136,6 +136,7 @@ export function testConfig(origin, overrides = {}) {
         reasoningEffort: 'xhigh',
         continuationEffort: 'none',
         maxTokens: 8192,
+        sendResponseFormat: false,
         contextTokens: 32768,
         maxRounds: 4,
         taskTimeoutMs: 10_000,
