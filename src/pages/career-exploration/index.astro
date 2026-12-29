@@ -49,8 +49,8 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
                 </div>
 
                 <div class="flex gap-2 items-end">
-                    <textarea id="chat-input" rows="2" maxlength="1000" enterkeyhint="send" aria-label="你的問題" aria-describedby="chat-input-hint" class="placeholder:text-gray-600 flex-grow min-w-0 bg-gray-100 border-2 border-gray-500 rounded-2xl py-3 px-5 resize-y focus:outline-hidden focus:border-indigo-500 transition-colors" placeholder="在這裡輸入你的問題..."></textarea>
-                    <button id="chat-submit" class="shrink-0 bg-indigo-600 text-white rounded-full px-5 py-3 font-semibold hover:bg-indigo-700 active:bg-indigo-800 transition-all duration-300 transform motion-safe:hover:scale-105 flex items-center">
+                    <textarea id="chat-input" rows="2" maxlength="1000" enterkeyhint="send" aria-label="你的問題" aria-describedby="chat-input-hint" class="placeholder:text-gray-600 flex-grow min-w-0 bg-gray-100 border-2 border-gray-500 rounded-2xl py-3 px-3 sm:px-5 resize-y field-sizing-content min-h-[4.75rem] max-h-[40vh] focus:outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 transition-colors" placeholder="在這裡輸入你的問題..."></textarea>
+                    <button id="chat-submit" class="shrink-0 bg-indigo-600 text-white rounded-full px-4 sm:px-5 py-3 font-semibold hover:bg-indigo-700 active:bg-indigo-800 transition-all duration-300 transform motion-safe:hover:scale-105 flex items-center">
                         <span class="hidden sm:inline">發送</span>
                         {/* 窄螢幕上文字隱藏，按鈕的名稱只能來自圖示。 */}
                         <ion-icon name="send-outline" aria-label="發送" class="sm:hidden text-xl"></ion-icon>
@@ -60,7 +60,8 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
                 <p id="chat-input-error" class="mt-2 text-sm font-semibold text-red-700" hidden></p>
                 <p id="chat-status" role="status" class="sr-only"></p>
                 {/* 追問時帶前 3 題的問答和閘道給的簽章，閘道不存對話（ai-gateway/src/history.mjs）。 */}
-                <p id="chat-input-hint" class="mt-2 text-sm text-gray-500">可以接著追問，AI 記得最近 3 題的問答；重新整理頁面就清掉。每題最多 1000 字，按 Enter 送出，Shift 加 Enter 換行。</p>
+                <p id="chat-input-hint" class="mt-2 text-sm text-gray-500">按 Enter 送出，Shift 加 Enter 換行。可以接著追問，AI 記得最近 3 題的問答；重新整理頁面就清掉。每題最多 1000 字，超過的部分貼不進來。</p>
+                <button type="button" id="chat-restore" class="mr-4 py-1 text-sm text-indigo-700 underline hover:text-indigo-900" hidden>把上一題放回輸入框</button>
                 <button type="button" id="chat-reset" class="py-1 text-sm text-indigo-700 underline hover:text-indigo-900" hidden>重新開始對話</button>
                 <div id="chat-progress"></div>
                 {/* 不經過 AI，閘道忙線或失敗時也看得到。不在 live region 裡，回答進來時不會重唸。號碼與用途照閘道 career-chat 的指令。 */}
@@ -413,6 +414,9 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
         const chatProgress = document.getElementById('chat-progress');
         const chatSubmitLabel = chatSubmit.querySelector('span');
         const chatReset = document.getElementById('chat-reset');
+        // 沒答成的題目不自動放回（見下面的 catch），長問題又很難重打，所以給按鈕
+        const chatRestore = document.getElementById('chat-restore');
+        let unanswered = '';
         // 完成的問答和閘道給的簽章，追問時帶最近 3 題。只放在記憶體，重新整理就清掉
         let chatTurns = [];
         // platform-ai.js 沒載入成功時沒有 describeError 可用，改顯示這句。
@@ -445,6 +449,25 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
             chatSubmit.removeAttribute('aria-disabled');
             chatSubmit.classList.remove('ai-busy');
             chatSubmitLabel.textContent = label;
+        }
+
+        // 長問題收合：對話框只有幾行高，報讀軟體也不必整段唸完
+        function userMessage(question) {
+            const message = createMessage('user');
+            const chars = Array.from(question);
+            if (chars.length <= 200) {
+                message.text.textContent = question;
+                return message;
+            }
+            const details = document.createElement('details');
+            details.className = message.text.className;
+            const summary = document.createElement('summary');
+            summary.textContent = chars.slice(0, 60).join('') + '…（看完整問題）';
+            const full = document.createElement('p');
+            full.textContent = question;
+            details.append(summary, full);
+            message.text.replaceWith(details);
+            return message;
         }
 
         // 一則訊息的外框、頭像與泡泡；內容由呼叫的人填進 text。
@@ -496,13 +519,12 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
             chatInputError.hidden = true;
             announceChat('');
 
-            const asked = createMessage('user');
-            asked.text.textContent = question;
-            chatLog.appendChild(asked.row);
+            chatLog.appendChild(userMessage(question).row);
             scrollToBottom();
             chatInput.value = '';
             // 回答送達前不清除，免得清掉之後又冒出上一題的回答
             chatReset.hidden = true;
+            chatRestore.hidden = true;
             // 現在就交回輸入框：等回答到了才搬，VoiceOver 可能漏唸回答（WebKit bug 222190）。
             chatInput.focus();
 
@@ -593,6 +615,8 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
                     waitMs = Math.min(error.retryAfter, error.code === 'busy' ? 600 : 3600) * 1000;
                     if (!error.partial && !chatInput.value.trim()) chatInput.value = question;
                 }
+                unanswered = question;
+                chatRestore.hidden = chatInput.value.trim() !== '';
             } finally {
                 if (drawDraft) drawDraft.cancel();
                 // 要等的期間也不顯示「重新開始對話」：按下去會把要等多久的訊息清掉
@@ -612,12 +636,23 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
         }
 
         chatSubmit.addEventListener('click', handleChatSubmit);
+        // 先移焦點再藏按鈕，焦點才不會掉到 <body>
+        chatRestore.addEventListener('click', () => {
+            chatInput.value = unanswered;
+            chatInput.focus();
+            chatRestore.hidden = true;
+        });
+        // 學生開始打下一題就收起來，按下去才不會蓋掉正在打的字
+        chatInput.addEventListener('input', () => {
+            if (chatInput.value) chatRestore.hidden = true;
+        });
         // 清掉記住的問答和畫面上的訊息，只留招呼。先移焦點再藏按鈕，焦點才不會掉到 <body>
         chatReset.addEventListener('click', () => {
             chatTurns = [];
             while (chatLog.children.length > 1) chatLog.lastElementChild.remove();
             chatInput.focus();
             chatReset.hidden = true;
+            chatRestore.hidden = true;
             announceChat('已清除對話，AI 不記得前面的問答了。');
         });
         // 用注音、倉頡選字時按 Enter 是確定選字，不能送出。結束選字的那個 keydown 在 Safari 的

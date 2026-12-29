@@ -122,6 +122,55 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
         expect(await page.evaluate(() => window.__calls.length)).toBe(2);
     });
 
+    test('多行的問題：Shift+Enter 換行不送出，Enter 送出，自己的訊息保留換行', async ({ page }) => {
+        await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
+        const input = page.locator('#chat-input');
+        await expect(input).toHaveAttribute('enterkeyhint', 'send');
+        expect(await input.evaluate((el) => el.tagName)).toBe('TEXTAREA');
+        await input.fill('第一行');
+        await input.press('Shift+Enter');
+        await input.pressSequentially('第二行');
+        await expect(input).toHaveValue('第一行\n第二行');
+        await expect(messages(page)).toHaveCount(1);
+        await input.press('Enter');
+        const mine = messages(page).nth(1).locator('.chat-bubble-user p');
+        expect(await mine.textContent()).toBe('第一行\n第二行');
+        await expect(mine).toHaveCSS('white-space', 'pre-wrap');
+    });
+
+    test('超過 200 字的問題收合成「看完整問題」，展開看得到全文；窄螢幕上不橫向超出', async ({ page }) => {
+        await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
+        await page.setViewportSize({ width: 320, height: 800 });
+        const question = 'abcdefghij'.repeat(30);
+        await ask(page, question);
+        const mine = messages(page).nth(1);
+        await expect(mine.locator('summary')).toHaveText(`${question.slice(0, 60)}…（看完整問題）`);
+        await expect(mine.locator('details p')).toBeHidden();
+        await mine.locator('summary').click();
+        await expect(mine.locator('details p')).toHaveText(question);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    });
+
+    test('取消之後可以把上一題放回輸入框；開始打下一題按鈕就收起來', async ({ page }) => {
+        await installFakeGateway(page, { chunks: [ACCEPTED], hang: true });
+        const input = page.locator('#chat-input');
+        const restore = page.getByRole('button', { name: '把上一題放回輸入框' });
+        await expect(restore).toBeHidden();
+        await ask(page, '我喜歡電腦');
+        await progress(page).getByRole('button', { name: '取消' }).click();
+        await restore.click();
+        await expect(input).toHaveValue('我喜歡電腦');
+        await expect(input).toBeFocused();
+        await expect(restore).toBeHidden();
+
+        await input.fill('');
+        await ask(page, '那數學呢？');
+        await progress(page).getByRole('button', { name: '取消' }).click();
+        await expect(restore).toBeVisible();
+        await input.pressSequentially('換一題');
+        await expect(restore).toBeHidden();
+    });
+
     test('回答裡的 # 標題是 h2「AI 推薦學群」底下的 h3，清單項目在 <ul> 裡；草稿也一樣', async ({ page }) => {
         const answer = '# 資訊學群\n適合你的原因：\n- 喜歡電腦\n- 喜歡解題\n## 可以先做的事\n1. 學一種程式語言';
         await installFakeGateway(page, { chunks: [ACCEPTED, delta(answer)], hang: true });
@@ -662,7 +711,7 @@ test.describe('生涯探索首頁：AI 推薦學群（career-chat 任務）', ()
     test('輸入框下方寫著可以追問、記得幾題，是輸入框的描述，不在 live region 裡；窄螢幕上也看得到、不超出版面', async ({ page }) => {
         const input = page.locator('#chat-input');
         const max = await input.getAttribute('maxlength');
-        const HINT = `可以接著追問，AI 記得最近 3 題的問答；重新整理頁面就清掉。每題最多 ${max} 字，按 Enter 送出，Shift 加 Enter 換行。`;
+        const HINT = `按 Enter 送出，Shift 加 Enter 換行。可以接著追問，AI 記得最近 3 題的問答；重新整理頁面就清掉。每題最多 ${max} 字，超過的部分貼不進來。`;
         await expect(input).toHaveAccessibleDescription(HINT);
         const hint = page.locator(`#${await input.getAttribute('aria-describedby')}`);
         await expect(hint).toHaveText(HINT);
