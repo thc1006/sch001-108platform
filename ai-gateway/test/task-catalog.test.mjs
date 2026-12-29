@@ -369,7 +369,7 @@ test('career-chat：生涯探索頁帶的題數和兩處說明，跟閘道收的
 
 test('career-chat：300～500 字、危機回答寫短，不約學生下次再談，校系規定請學生到校系網頁和甄選會、考分會的校系分則查', () => {
     const { instructions } = catalog.get('career-chat');
-    assert.match(instructions, /回答約 300～500 字（上面另外寫了字數上限時，照那個上限）/);
+    assert.match(instructions, /回答約 300～500 字（另外寫了更短的字數上限時，照那個上限）/);
     assert.match(instructions, /想傷害自己、活著好累、被打或被侵害這類回答整篇 200 字以內，不加其他內容/);
     assert.match(instructions, /你看不到之前的對話，之後也看不到這次的回答/);
     assert.match(instructions, /不要用「下次」「再跟我說」這類需要接續對話的說法/);
