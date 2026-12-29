@@ -544,13 +544,15 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
             let drawDraft = null;
             let waitMs = 0;
             // 拿掉草稿，把完成的訊息加進紀錄，螢幕閱讀器唸一次。學生往上捲去看舊訊息時不拉回底部。
-            // 原本跟著捲、回答又比視窗高時停在回答開頭，低視能的學生不用在小框裡往回捲。
-            const settle = (message) => {
+            // 原本跟著捲、完成的回答又比視窗高時停在回答開頭，低視能的學生不用在小框裡往回捲。
+            // 部分回答後面接著錯誤訊息，那時照舊捲到底。
+            const settle = (message, fromStart = false) => {
                 const follow = isScrolledToBottom();
                 if (draft) draft.row.remove();
                 chatLog.appendChild(message.row);
                 if (!follow) return;
                 scrollToBottom();
+                if (!fromStart) return;
                 const above = chatWindow.getBoundingClientRect().top - message.row.getBoundingClientRect().top;
                 if (above > 0) chatWindow.scrollTop -= above;
             };
@@ -588,7 +590,7 @@ const vendorBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
                 const answer = createMessage('ai');
                 answer.text.innerHTML = PlatformAI.renderMarkdown(result, ANSWER_MARKDOWN);
                 linkHelpNumbers(answer.text);
-                settle(answer);
+                settle(answer, true);
                 // 沒有簽章（快取裡舊版的 platform-ai.js 不回傳）就不記
                 if (signature) chatTurns = [...chatTurns, { question, answer: result, signature }].slice(-3);
             } catch (error) {
