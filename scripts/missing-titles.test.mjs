@@ -39,6 +39,9 @@ function route(path) {
     if (p === '/eden/a/live/') return ok(page('志工需求'));
     // 只有第一次回不存在的頁面。
     if (p === '/flaky/x') return ok(page(n === 1 ? HOME : '文章'));
+    // 驗證頁：一個只有第一次回，另一個一直回。
+    if (p === '/wait-once/x') return ok(page(n === 1 ? '请稍候…' : '文章'));
+    if (p === '/wait/x') return ok(page('请稍候…'));
     // 名單過期：隨機路徑的標題換了。
     if (p === `/stale/${TOKEN}`) return ok(page('Page Not Here'));
     if (p === '/stale/x') return ok(page('文章'));
@@ -243,6 +246,14 @@ test('實際探測：隨機路徑的標題兩次都不在名單裡算過期；�
     const { out: dead } = await run(['/gone404/x']);
     assert.deepEqual(dead.selfChecks, []);
     assert.equal(hits.get(`/gone404/${TOKEN}`), undefined);
+});
+
+test('實際探測：驗證頁重讀一次，重讀是那一頁就健康，還是驗證頁就驗不到；都不通知、不算沒做完', async () => {
+    const { out, judged } = await run(['/wait-once/x', '/wait/x']);
+    assert.equal(hits.get('/wait-once/x'), 2);
+    assert.equal(hits.get('/wait/x'), 2);
+    assert.deepEqual(judged.map((j) => [j.verdict, j.notify ?? false]), [['healthy', false], ['unverified', false]]);
+    assert.equal(out.skipped, 0);
 });
 
 test('實際探測：確認前等 TITLE_RECHECK.delayMs，只確認名單裡的網址與不在名單裡的隨機路徑；確認時預算用完算進 skipped', async () => {

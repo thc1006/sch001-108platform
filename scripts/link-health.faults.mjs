@@ -1919,6 +1919,7 @@ const titleMutations = [
     { name: '回應被壓縮不通知', apply: (s) => s.replace('沒有解析（${inertText(String(x.bodySkipped).slice(0, 60))}）`, true)', '沒有解析（${inertText(String(x.bodySkipped).slice(0, 60))}）`, false)') },
     { name: '隨機路徑確認時沒再讀到不算沒做完', apply: (s) => s.replace("return { state: 'other', skipped: true, reason: `${describeOnce(check, r)}，不在名單裡，時間預算用完", "return { state: 'other', reason: `${describeOnce(check, r)}，不在名單裡，時間預算用完") },
     { name: '驗證頁當成一般頁面', apply: (s) => s.replace("const challenged = (r) => ok2(r) && CHALLENGE_TITLE.test(pageTitle(r) ?? '');", 'const challenged = () => false;') },
+    { name: '驗證頁不重讀', apply: (s) => s.replace('if (needsReread(check, r)) reads.push', 'if (needsReread(check, r) && !challenged(r)) reads.push') },
     { name: '隨機路徑一次不在名單裡就算過期', apply: (s) => s.replace('if (offList(check, r) && offList(check, r.previous)) return', 'if (offList(check, r)) return') },
     { name: '隨機路徑不在名單裡不再讀一次', apply: (s) => s.replace('(randoms.has(urls[k]) ? offList : listed)', '(randoms.has(urls[k]) ? () => false : listed)') },
     { name: '名單裡的網址不再讀一次', apply: (s) => s.replace('(randoms.has(urls[k]) ? offList : listed)', '(randoms.has(urls[k]) ? offList : () => false)') },
