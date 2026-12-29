@@ -359,9 +359,9 @@
     // 看得到進度：mountProgress() 依 progress 事件顯示 AI 在做什麼、已經等了多久。
     //
     var TASK_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
-    // 閘道那一端排隊最多 4 分鐘（QUEUE_TIMEOUT_MS）、生成最多 15 分鐘（LLM_TASK_TIMEOUT_MS）。這裡要比
+    // 閘道那一端排隊最多 10 分鐘（QUEUE_TIMEOUT_MS）、生成最多 20 分鐘（LLM_TASK_TIMEOUT_MS）。這裡要比
     // 兩者加起來再長一點，否則閘道還在正常工作，瀏覽器就先放棄了
-    var DEFAULT_TASK_TIMEOUT_MS = 20 * 60 * 1000;
+    var DEFAULT_TASK_TIMEOUT_MS = 35 * 60 * 1000;
     // setTimeout 能接受的最長延遲（32 位元有號整數）。超過的值，包括 Infinity，瀏覽器會
     // 當成 0 立刻觸發，所以 timeoutMs 要夾在這個值以內；不夾的話，想表示「不另設時限」的
     // timeoutMs: Infinity 會馬上逾時。
@@ -603,7 +603,7 @@
      * @param {Function} [options.onProgress]  收到進度時呼叫，參數是 progress 事件的內容
      *                                         （送出後先收到一次 { phase: 'accepted' }）
      * @param {Function} [options.onDelta]     文字任務：收到答案片段時呼叫 (片段, 目前累積的全文)
-     * @param {number} [options.timeoutMs]     整體時限，預設 20 分鐘
+     * @param {number} [options.timeoutMs]     整體時限，預設 35 分鐘
      * @returns {Promise<{result, signature, rounds, continuations, usage, elapsedMs, requestId}>}
      *          result：JSON 任務是驗證過的物件，文字任務是完整的答案字串（以這個為準，
      *          onDelta 累積的只是邊收邊顯示用）。signature 只有收 input.history 的任務才有，
@@ -667,7 +667,7 @@
         log('info', 'AI 任務開始', { task: taskId });
         try {
             // 閒置計時從送出就開始算：連回應標頭都等不到（封包被丟掉、中間的代理掛住）時，
-            // 一分鐘就放棄，不必乾等 20 分鐘的總時限
+            // 一分鐘就放棄，不必乾等 35 分鐘的總時限
             touch();
             var response = await global.fetch(base + '/v1/tasks/' + taskId, {
                 method: 'POST',

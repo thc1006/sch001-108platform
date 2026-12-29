@@ -24,7 +24,7 @@ test('loadServerConfig：預設值', () => {
         trustedProxies: [],
         concurrency: 1,
         maxQueue: 4,
-        queueTimeoutMs: 240_000,
+        queueTimeoutMs: 600_000,
         rateLimitWindowMs: 600_000,
         rateLimitMax: 100,
         requestLimitPerMinute: 120,
@@ -33,7 +33,7 @@ test('loadServerConfig：預設值', () => {
         blockSources: [],
         bodyTimeoutMs: 10_000,
         heartbeatMs: 15_000,
-        shutdownGraceMs: 900_000,
+        shutdownGraceMs: 1_200_000,
         logLevel: 'info',
     });
     assert.deepEqual(warnings, []);
