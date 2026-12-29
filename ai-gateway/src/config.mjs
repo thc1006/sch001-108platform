@@ -23,7 +23,7 @@
  *   LLM_SEND_RESPONSE_FORMAT  JSON 任務要不要送 response_format，1 送、0 不送（預設 0）
  *   LLM_MAX_ROUNDS          被截斷時連同第一輪最多跑幾輪（預設 3）
  *   LLM_TASK_TIMEOUT_MS     一個任務所有輪合計的時限（預設 1200000 = 20 分鐘）
- *   LLM_IDLE_TIMEOUT_MS     上游多久沒有進展就當成卡死（預設 180000，上限 300000）。收到標頭之前看有沒有
+ *   LLM_IDLE_TIMEOUT_MS     上游多久沒有進展就當成卡死（預設 290000，上限 300000）。收到標頭之前看有沒有
  *                           回應，之後看有沒有送來思考、正文或 usage
  *
  * 預設的輪數與時限是一起選的：被截斷的那一輪一定用滿 LLM_MAX_TOKENS（預設 16384 tokens），以實測約
@@ -211,7 +211,7 @@ export function loadLlmConfig(env = process.env, { warn = (msg) => console.warn(
         sendResponseFormat: toInt(env, 'LLM_SEND_RESPONSE_FORMAT', 0, 0, 1, warn) === 1,
         // setTimeout 最多 2^31-1 毫秒，超過會變成馬上觸發
         taskTimeoutMs: toInt(env, 'LLM_TASK_TIMEOUT_MS', 1_200_000, 10_000, 2_147_483_647, warn),
-        idleTimeoutMs: toInt(env, 'LLM_IDLE_TIMEOUT_MS', 180_000, 1_000, MAX_IDLE_TIMEOUT_MS, warn),
+        idleTimeoutMs: toInt(env, 'LLM_IDLE_TIMEOUT_MS', 290_000, 1_000, MAX_IDLE_TIMEOUT_MS, warn),
     };
 }
 
@@ -324,7 +324,7 @@ function toBlockSources(env, name, warn) {
  *                         計數與佔用量都照它分；有人輪流換用同一段 /56、/48 裡的位址時才調小
  *   AI_BLOCK_SOURCES      封鎖的來源，以逗號分隔的 IPv4、IPv6 位址或 CIDR（預設沒有）。任務請求回 403
  *                         source_blocked；比對的位址與內嵌 IPv4 的規則見 limits.mjs 的 createSourceMatcher
- *   BODY_TIMEOUT_MS       收完請求 body 的期限（預設 10000）。body 最多約 95 KiB（star-analysis），慢慢上傳的連線
+ *   BODY_TIMEOUT_MS       收完請求 body 的期限（預設 10000）。body 最多約 300 KiB（career-chat 帶 3 輪歷史），慢慢上傳的連線
  *                         佔著記憶體，不必等太久。Node 自己的 requestTimeout 在開始關機之後就
  *                         不再檢查，這個期限由閘道自己計時
  *   HEARTBEAT_MS          SSE 心跳間隔（預設 15000，上限 30000）。前端（public/shared/platform-ai.js
