@@ -130,12 +130,13 @@ test('任務都不設 timeoutMs，沿用 LLM_TASK_TIMEOUT_MS', () => {
     for (const task of catalog.values()) assert.equal(task.timeoutMs, undefined, task.id);
 });
 
-// 依據見 task-catalog.mjs 的 TASK_DEFINITIONS：指令寫了字數的是它的 4 倍
-test('文字任務都有 maxOutputChars：指令寫了字數的是 4 倍，competency-analysis 是 1000；JSON 任務沒有', () => {
+// 依據見 task-catalog.mjs 的 TASK_DEFINITIONS
+test('文字任務都有 maxOutputChars，遠大於指令要的字數；JSON 任務沒有', () => {
     const caps = Object.fromEntries([...catalog.values()].filter((t) => t.output.type === 'markdown').map((t) => [t.id, t.maxOutputChars]));
-    assert.deepEqual(caps, { 'competency-analysis': 1000, 'career-chat': 800, 'civic-tech-suggestion': 1600 });
-    for (const [id, limit] of [['career-chat', 200], ['civic-tech-suggestion', 400]]) {
-        assert.match(catalog.get(id).instructions, new RegExp(`超過 ${limit} 字`), id);
+    assert.deepEqual(caps, { 'competency-analysis': 2400, 'career-chat': 1400, 'civic-tech-suggestion': 3600 });
+    for (const [id, asked, upper] of [['career-chat', /回答約 300～500 字/, 500], ['civic-tech-suggestion', /整份回答不超過 900 字/, 900]]) {
+        assert.match(catalog.get(id).instructions, asked, id);
+        assert.ok(catalog.get(id).maxOutputChars >= 2 * upper, id);
     }
     for (const task of catalog.values()) {
         if (task.output.type === 'json') assert.equal(task.maxOutputChars, undefined, task.id);
@@ -364,9 +365,10 @@ test('career-chat：生涯探索頁帶的題數和兩處說明，跟閘道收的
     assert.ok(read('privacy.astro').includes(`最近 ${maxTurns} 題的問題和回答會一起送出`));
 });
 
-test('career-chat：200 字內，不約學生下次再談，校系規定請學生到校系網頁和甄選會、考分會的校系分則查', () => {
+test('career-chat：300～500 字、危機回答寫短，不約學生下次再談，校系規定請學生到校系網頁和甄選會、考分會的校系分則查', () => {
     const { instructions } = catalog.get('career-chat');
-    assert.match(instructions, /總長度不要超過 200 字/);
+    assert.match(instructions, /回答約 300～500 字/);
+    assert.match(instructions, /想傷害自己、被打、被侵害這類回答照上面的規定寫短一點，不加其他內容/);
     assert.match(instructions, /你看不到之前的對話，之後也看不到這次的回答/);
     assert.match(instructions, /不要用「下次」「再跟我說」這類需要接續對話的說法/);
     assert.match(instructions, /^學生問到某個校系的規定時，請他查那個校系的網頁，或大學甄選入學委員會（繁星推薦、申請入學）、大學考試入學分發委員會（分發入學）的校系分則。$/m);
@@ -670,16 +672,15 @@ test('civic-tech-suggestion：興趣或關心的議題最多 1000 字（頁面�
 
 // 文字任務沒有 schema 的 maxLength，長度靠指令；maxOutputChars 只擋遠超過指令的回答。
 // 專案名稱寫成標題，頁面轉成 h4，報讀軟體可以按標題跳著聽。「推薦原因：」這類欄位名稱會引出粗體小標的條列。
-test('civic-tech-suggestion：指令要求推薦 1 至 3 個、專案名稱當標題、原因 2～3 句、方向 1～2 句、不加欄位標籤、不超過 400 字（推薦 3 個時寫得更精簡），不相關時誠實說明、寧可少推薦，不指定語氣', () => {
+test('civic-tech-suggestion：指令要求推薦 1 至 3 個、專案名稱當標題、原因 3～4 句、方向 3～5 句、不加欄位標籤、整份不超過 900 字，不相關時誠實說明、寧可少推薦，不指定語氣', () => {
     const { instructions } = catalog.get('civic-tech-suggestion');
     assert.match(instructions, /推薦 1 至 3 個/);
     assert.match(instructions, /每個推薦以「### 專案名稱」開頭/);
-    assert.match(instructions, /2～3 句說明為什麼適合/);
-    assert.match(instructions, /1～2 句寫具體的自主學習方向/);
+    assert.match(instructions, /3～4 句說明為什麼適合/);
+    assert.match(instructions, /3～5 句寫具體的自主學習方向/);
     assert.match(instructions, /不要加「推薦原因」「探索建議」這類標籤/);
     assert.doesNotMatch(instructions, /推薦原因（|探索建議（/);
-    assert.match(instructions, /不要超過 400 字/);
-    assert.match(instructions, /推薦 3 個專案時，每個推薦都要寫得更精簡/);
+    assert.match(instructions, /每個推薦約 200～300 字，整份回答不超過 900 字/);
     assert.match(instructions, /不太相關，也請誠實說明/);
     assert.match(instructions, /寧可少推薦幾個/);
     assert.doesNotMatch(instructions, /語氣|鼓勵/);

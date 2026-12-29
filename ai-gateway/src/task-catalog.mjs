@@ -63,10 +63,10 @@ function studyPlanTask(id, weeks) {
         },
         instructions: [
             `請依學生的「自主學習主題」，設計一份為期 ${weeks} 週的自主學習計畫大綱：`,
-            '- learning_objectives：3 個學習目標，每個目標一句話，約 15～40 字',
-            '- execution_methods：2～3 個執行方法，每個方法一句話，寫出具體要做什麼，約 15～50 字',
-            `- weekly_plan：把 ${weeks} 週分成 ${labels.length} 個階段，每個階段兩週，week 依序寫 ${labels.join('、')}；tasks 寫這兩週要完成的具體任務，一到兩句，約 20～60 字`,
-            '- expected_outcome：2～3 個預期產出，每個寫出具體的成品或成果，約 10～40 字',
+            '- learning_objectives：3 個學習目標，每個約 30～70 字，寫出學會什麼、怎麼看得出學會了',
+            '- execution_methods：2～3 個執行方法，每個約 50～120 字，寫出步驟、用什麼工具或資料、怎麼記錄',
+            `- weekly_plan：把 ${weeks} 週分成 ${labels.length} 個階段，每個階段兩週，week 依序寫 ${labels.join('、')}；tasks 寫這兩週要完成的具體任務、做出什麼、怎麼檢查，約 60～120 字`,
+            '- expected_outcome：2～3 個預期產出，每個寫出具體的成品或成果和裡面要有什麼，約 30～80 字',
             '做法要讓手邊資源少的學生也做得到：主題本身少不了的用品照常寫，其他用家裡或學校借得到的東西，學生不用另外花錢；只有特定店家、機構才看得到的，寫出改用網路資料的做法。用高中生看得懂的白話，用到專業名詞時順便用幾個字說明。execution_methods 不寫頻率，要重複做的事和次數寫在 weekly_plan 裡。',
         ].join('\n'),
         output: {
@@ -78,13 +78,13 @@ function studyPlanTask(id, weeks) {
                         type: 'array',
                         minItems: 3,
                         maxItems: 3,
-                        items: { type: 'string', minLength: 1, maxLength: 120 },
+                        items: { type: 'string', minLength: 1, maxLength: 200 },
                     },
                     execution_methods: {
                         type: 'array',
                         minItems: 2,
                         maxItems: 3,
-                        items: { type: 'string', minLength: 1, maxLength: 150 },
+                        items: { type: 'string', minLength: 1, maxLength: 300 },
                     },
                     weekly_plan: {
                         type: 'array',
@@ -94,7 +94,7 @@ function studyPlanTask(id, weeks) {
                             type: 'object',
                             properties: {
                                 week: { type: 'string', enum: labels },
-                                tasks: { type: 'string', minLength: 1, maxLength: 200 },
+                                tasks: { type: 'string', minLength: 1, maxLength: 300 },
                             },
                             required: ['week', 'tasks'],
                             additionalProperties: false,
@@ -104,7 +104,7 @@ function studyPlanTask(id, weeks) {
                         type: 'array',
                         minItems: 2,
                         maxItems: 3,
-                        items: { type: 'string', minLength: 1, maxLength: 120 },
+                        items: { type: 'string', minLength: 1, maxLength: 200 },
                     },
                 },
                 required: ['learning_objectives', 'execution_methods', 'weekly_plan', 'expected_outcome'],
@@ -142,8 +142,9 @@ const CHAT_CARRY = [
  * TASK_DEFINITIONS 是正式上線的任務，server.mjs 啟動時交給 createCatalog 逐一檢查。
  * 任務都不設 timeoutMs，沿用 LLM_TASK_TIMEOUT_MS。時限從拿到名額就開始算，要容得下 WinLab 忙時等第一個
  * 位元組的 2 分鐘和思考寫滿的一輪（max_tokens 16384 時約 5 分鐘），不超過它的時限會切掉正常的請求。
- * 文字任務的 maxOutputChars 是指令寫的字數上限的 4 倍。competency-analysis 的指令沒寫字數，2026-10-23 經
- * 正式閘道的 8 次回答是 188～232 字，最長 232 字的 4 倍約 930，取 1000。
+ * 文字任務的 maxOutputChars 只擋遠超過指令的回答：civic-tech-suggestion 是指令字數上限的 4 倍；
+ * career-chat 取 1400，再大的話追問帶滿 3 輪時放不進 context；competency-analysis 的指令寫句數，
+ * 2026-12-30 實測 440～480 字，取 2400。
  */
 export const TASK_DEFINITIONS = [
     {
@@ -197,7 +198,7 @@ export const TASK_DEFINITIONS = [
         temperature: 0.5,
         instructions: [
             '你是一位專業的 108 課綱學習歷程顧問。請根據學生描述的「活動經驗」，分析其中最能體現的 2～3 項核心素養，',
-            '並針對每項素養提供一句精簡的寫作建議，說明在學習歷程中怎麼呈現這項素養。',
+            '每項素養寫 3～4 句：先指出經驗裡哪個行動對應這項素養，再說明寫進學習歷程時要補哪些細節，最後用學生寫到的事示範一句寫法。學生沒寫到的事不要編。',
             '用「- 」開頭的清單回傳，每項素養一項：先寫代號與名稱，接著寫建議，不用粗體。',
             '核心素養只能從這九項中選擇：A1 身心素質與自我精進、A2 系統思考與解決問題、',
             'A3 規劃執行與創新應變、B1 符號運用與溝通表達、B2 科技資訊與媒體素養、B3 藝術涵養與美感素養、',
@@ -205,7 +206,7 @@ export const TASK_DEFINITIONS = [
         ].join('\n'),
         output: { type: 'markdown' },
         // 指令沒寫字數，依據見 TASK_DEFINITIONS 的說明
-        maxOutputChars: 1000,
+        maxOutputChars: 2400,
     },
     {
         // 生涯探索首頁的「AI 推薦學群」（src/pages/career-exploration/index.astro）。畫面像聊天，
@@ -263,14 +264,14 @@ export const TASK_DEFINITIONS = [
             // 沒有這一行時，被同學排擠、在群組被罵也被當成危機，附了 1925、119，有一次附了 113（2026-11-11 實測）
             '學生說一直被同學排擠、罵、打或搶錢時，先回應他的感受，再建議他截圖或記下時間、地點，找導師或輔導室處理；正在被打或被搶錢時先撥 110 報警。',
             '其他問題（包括某一科怎麼讀書）先回答他問的事，再給一個具體的下一步，不提學群。',
-            '回答請簡潔，總長度不要超過 200 字。',
+            '回答約 300～500 字：推薦學群時，每個學群寫它學什麼、和學生說的興趣哪裡對得上、畢業後常見的出路；下一步寫清楚去哪裡、看什麼、看的時候留意什麼。其他問題也把理由和做法講清楚。不灌水、不重複。想傷害自己、被打、被侵害這類回答照上面的規定寫短一點，不加其他內容。',
             CHAT_ONE_SHOT,
             '下一步建議要是學生自己就能完成的事，不要用「下次」「再跟我說」這類需要接續對話的說法。',
             // 學生問到才用：2026-11-05 WinLab 實測，寫「提到校系規定時」的話，常識題 8 次裡有 2 次也叫學生查校系分則。
             '學生問到某個校系的規定時，請他查那個校系的網頁，或大學甄選入學委員會（繁星推薦、申請入學）、大學考試入學分發委員會（分發入學）的校系分則。',
         ].join('\n'),
         output: { type: 'markdown' },
-        maxOutputChars: 800,
+        maxOutputChars: 1400,
         history: { maxTurns: 3, replaces: CHAT_ONE_SHOT, with: CHAT_FOLLOW_UP, carry: CHAT_CARRY },
     },
     {
@@ -323,9 +324,7 @@ export const TASK_DEFINITIONS = [
         // 專案名稱用頁面卡片上的 title，名稱、簡介與狀態都照 public/civic-tech-map/projects.json 寫
         // （閘道的映像檔裡沒有那個檔案），test/task-catalog.test.mjs 比對名稱、簡介與狀態。不是 active 的
         // 專案寫明狀態，模型才不會把連不上的網站或已經結束的計畫當成現行的專案推薦。
-        // 「寧可少推薦」與「推薦 3 個時寫得更精簡」兩句：2026-10 WinLab 實測少了它們，興趣不相關時
-        // 也硬湊 3 個，推薦 3 個時常超過 400 字。改寫成「每個約 100 字」的話，思考的 tokens 多了好幾倍，
-        // 一次要兩分多鐘。
+        // 「寧可少推薦」那句：2026-10 WinLab 實測少了它，興趣不相關時也硬湊 3 個。
         // 開頭的角色設定留著：2026-11-05 WinLab 實測，拿掉之後 reasoning tokens 平均多了約四成。
         id: 'civic-tech-suggestion',
         input: {
@@ -343,13 +342,13 @@ export const TASK_DEFINITIONS = [
             '7. vTaiwan：公共政策的開放討論平台，議題列表依進度標示意見徵集、研擬草案或送交院會，近年討論過 AI 的風險評估和社群平台的言論審查。相關領域：公民與社會、審議民主、資訊科技、AI 治理',
             '8. 民生公共物聯網：整合空氣品質、水資源、地震、災防的感測資料。目前維護中：計畫已在 2025 年 12 月 31 日結束，原平台已經連不上，公告的資料服務期限 2026 年 12 月 1 日已過；空氣品質的題目可以用環境部公開的測站資料。相關領域：自然科學、地球科學、資訊科技、資料分析',
             '請依學生的「興趣或關心的議題」推薦 1 至 3 個最適合的專案。每個推薦以「### 專案名稱」開頭，下面寫一段話：',
-            '先用 2～3 句說明為什麼適合，再用 1～2 句寫具體的自主學習方向，不要加「推薦原因」「探索建議」這類標籤。',
+            '先用 3～4 句說明為什麼適合，扣回學生寫的興趣；再用 3～5 句寫具體的自主學習方向：第一步做什麼、用什麼資料、可以做出什麼成果。不要加「推薦原因」「探索建議」這類標籤。',
             '如果「興趣或關心的議題」與所有專案都不太相關，也請誠實說明，並嘗試找出最接近的連結點；',
             '寧可少推薦幾個，也不要牽強附會。',
-            '回答請簡潔，不要超過 400 字；推薦 3 個專案時，每個推薦都要寫得更精簡。',
+            '每個推薦約 200～300 字，整份回答不超過 900 字。不灌水、不重複。',
         ].join('\n'),
         output: { type: 'markdown' },
-        maxOutputChars: 1600,
+        maxOutputChars: 3600,
     },
     {
         // 自主學習 › 學習資源地圖的「AI 規劃學習路徑」（src/pages/autonomous-learning/resource-map.astro）。
@@ -362,9 +361,9 @@ export const TASK_DEFINITIONS = [
         instructions: [
             '請為一位想自主學習的台灣高中生，依他的「學習主題」規劃一份剛好 4 個步驟的學習路徑（learning_path），步驟依學習的先後順序排列。每個步驟包含：',
             '- title：步驟標題，約 4～15 字',
-            '- description：步驟描述，說明這一步要學什麼，一到兩句，約 30～80 字',
+            '- description：這一步要學什麼、為什麼排在這裡、學到什麼程度可以往下走，約 80～180 字',
             '- resource_type：建議的資源類型，只寫簡短的類型名稱（約 2～10 字），不要加說明。寫學生可以找來用的資源：線上課程、知識型影片、知識型 Podcast、閱讀材料、互動模擬實驗、數位博物館與典藏，或更具體的名稱，例如圖鑑、工具書；不要寫練習或活動',
-            '- actionable_suggestion：一個具體的行動建議，並附上相關的搜尋關鍵字，一到兩句，約 30～100 字',
+            '- actionable_suggestion：具體的行動：做什麼、做出什麼，並附上相關的搜尋關鍵字，約 80～200 字',
         ].join('\n'),
         output: {
             type: 'json',
@@ -379,9 +378,9 @@ export const TASK_DEFINITIONS = [
                             type: 'object',
                             properties: {
                                 title: { type: 'string', minLength: 1, maxLength: 50 },
-                                description: { type: 'string', minLength: 1, maxLength: 300 },
+                                description: { type: 'string', minLength: 1, maxLength: 500 },
                                 resource_type: { type: 'string', minLength: 1, maxLength: 30 },
-                                actionable_suggestion: { type: 'string', minLength: 1, maxLength: 300 },
+                                actionable_suggestion: { type: 'string', minLength: 1, maxLength: 500 },
                             },
                             required: ['title', 'description', 'resource_type', 'actionable_suggestion'],
                             additionalProperties: false,
