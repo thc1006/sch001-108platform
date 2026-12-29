@@ -287,6 +287,18 @@ test('第一輪照設定帶 temperature 與 response_format', async () => {
     assert.deepEqual(calls[0].responseFormat, format);
 });
 
+test('sendResponseFormat 是 false：每一輪都不帶 response_format，第一輪附上格式要求，重寫照做', async () => {
+    const format = { type: 'json_schema', json_schema: { name: 'a', schema: { type: 'object' } } };
+    const { result, calls } = await run(
+        [{ content: ['{"a":'], finish: 'length' }, { content: ['{"a":1}'] }],
+        { cfg: { sendResponseFormat: false }, request: { responseFormat: format } },
+    );
+    assert.deepEqual(calls.map((c) => c.responseFormat), [undefined, undefined]);
+    assert.deepEqual(calls[0].messages.at(-1), { role: 'user', content: jsonFormatPrompt(format) });
+    assert.ok(calls[1].messages.at(-1).content.includes(jsonFormatPrompt(format)));
+    assert.equal(result.content, '{"a":1}');
+});
+
 test('只有 json_object／json_schema 才算 JSON 模式；{type:"text"} 與 null 照文字任務處理', async () => {
     for (const responseFormat of [{ type: 'text' }, null]) {
         const { streamed, result } = await run([{ content: ['文', '字'] }], { request: { responseFormat } });
