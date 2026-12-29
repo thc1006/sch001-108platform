@@ -324,7 +324,7 @@ function toBlockSources(env, name, warn) {
  *                         計數與佔用量都照它分；有人輪流換用同一段 /56、/48 裡的位址時才調小
  *   AI_BLOCK_SOURCES      封鎖的來源，以逗號分隔的 IPv4、IPv6 位址或 CIDR（預設沒有）。任務請求回 403
  *                         source_blocked；比對的位址與內嵌 IPv4 的規則見 limits.mjs 的 createSourceMatcher
- *   BODY_TIMEOUT_MS       收完請求 body 的期限（預設 10000）。body 最多約 300 KiB（career-chat 帶 3 輪歷史），慢慢上傳的連線
+ *   BODY_TIMEOUT_MS       收完請求 body 的期限（預設 10000）。body 最多約 390 KiB（career-chat 帶 3 輪歷史），慢慢上傳的連線
  *                         佔著記憶體，不必等太久。Node 自己的 requestTimeout 在開始關機之後就
  *                         不再檢查，這個期限由閘道自己計時
  *   HEARTBEAT_MS          SSE 心跳間隔（預設 15000，上限 30000）。前端（public/shared/platform-ai.js
