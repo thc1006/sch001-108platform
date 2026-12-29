@@ -16,7 +16,8 @@
  *   LLM_API_KEY             直接給 key（只建議本機開發用）
  *   LLM_MODEL               模型（預設 qwen3.8-flash-next）
  *   LLM_REASONING_EFFORT    思考強度，none／low／medium／high／xhigh（預設 xhigh；不分大小寫）
- *   LLM_CONTINUATION_EFFORT 接續輪的思考強度（預設 none，理由見 generate.mjs）
+ *   LLM_CONTINUATION_EFFORT 接著寫正文那一輪的思考強度（預設 none，理由見 generate.mjs）。重寫 JSON 的
+ *                           輪次用 LLM_REASONING_EFFORT
  *   LLM_MAX_TOKENS          每一輪的 max_tokens 上限，含思考（預設 16384，也是上限）
  *   LLM_CONTEXT_TOKENS      模型的 context 長度（預設 32768，qwen3.8-flash-next 的值）
  *   LLM_SEND_RESPONSE_FORMAT  JSON 任務要不要送 response_format，1 送、0 不送（預設 0）
