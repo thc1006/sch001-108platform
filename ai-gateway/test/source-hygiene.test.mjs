@@ -123,7 +123,8 @@ test('app.yaml 的關機寬限不小於任務時限，pod 的寬限再多出 pre
     const yaml = readFileSync(path.join(ROOT, 'deploy/k3s/app.yaml'), 'utf8');
     const grace = Number(/name: SHUTDOWN_GRACE_MS\s+value: "(\d+)"/.exec(yaml)?.[1]);
     const pod = Number(/^ {6}terminationGracePeriodSeconds: (\d+)$/m.exec(yaml)?.[1]);
-    assert.ok(grace >= loadLlmConfig({}, { warn: () => {} }).taskTimeoutMs, `SHUTDOWN_GRACE_MS=${grace}`);
+    const env = { LLM_TASK_TIMEOUT_MS: /name: LLM_TASK_TIMEOUT_MS\s+value: "(\d+)"/.exec(yaml)?.[1] };
+    assert.ok(grace >= loadLlmConfig(env, { warn: () => {} }).taskTimeoutMs, `SHUTDOWN_GRACE_MS=${grace}`);
     assert.ok(pod >= 5 + grace / 1000 + 6, `terminationGracePeriodSeconds=${pod}`);
 });
 

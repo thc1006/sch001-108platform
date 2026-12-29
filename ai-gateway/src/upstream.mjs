@@ -633,7 +633,7 @@ export async function streamChat(config, payload, { signal, onReasoning, onConte
         headerId = upstreamToken(res.headers.get('x-request-id'), secrets) ?? upstreamToken(res.headers.get('x-litellm-call-id'), secrets);
 
         if (!res.ok) {
-            // 錯誤內容慢慢滴的話，不必等滿閒置逾時（正式設定 3 分鐘）才回報
+            // 錯誤內容慢慢滴的話，不必等滿閒置逾時（正式設定約 5 分鐘）才回報
             armIdle(closingMs);
             let detail = '';
             let fields = {};
